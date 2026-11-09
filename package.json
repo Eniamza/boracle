@@ -14,7 +14,8 @@
     "db:studio": "drizzle-kit studio",
     "db:seed": "node src/scripts/seedDataDrizzle.js",
     "db:delete-swaps": "node src/scripts/deleteAllSwaps.js",
-    "db:delete-faculty": "node src/scripts/deleteAllFaculty.js"
+    "db:delete-faculty": "node src/scripts/deleteAllFaculty.js",
+    "postinstall": "node scripts/copy-pdf-worker.cjs"
   },
   "dependencies": {
     "@auth/mongodb-adapter": "^3.8.0",
@@ -34,7 +35,7 @@
     "clsx": "^2.1.1",
     "csv-parser": "^3.2.0",
     "dotenv": "^17.2.3",
-    "drizzle-orm": "^0.44.7",
+    "drizzle-orm": "^0.45.4",
     "html-to-image": "^1.11.11",
     "html2canvas": "^1.4.1",
     "idb": "^8.0.3",
@@ -42,10 +43,10 @@
     "lucide-react": "^0.477.0",
     "mongodb": "^6.14.2",
     "mongoose": "^8.12.1",
-    "next": "15.2.8",
+    "next": "15.5.29",
     "next-auth": "^5.0.0-beta.30",
     "next-themes": "^0.4.4",
-    "pdfjs-dist": "^5.7.284",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.16.3",
     "pnpm": "^10.29.2",
     "postgres": "^3.4.7",
@@ -64,8 +65,8 @@
     "@types/node": "^25.2.2",
     "drizzle-kit": "^0.31.6",
     "eslint": "^9",
-    "eslint-config-next": "15.2.1",
-    "shadcn": "^3.0.0",
+    "eslint-config-next": "15.5.29",
+    "shadcn": "^3.8.5",
     "supabase": "^2.34.3",
     "tailwindcss": "^4",
     "tsx": "^4.20.6"
