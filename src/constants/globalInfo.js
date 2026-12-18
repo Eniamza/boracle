@@ -1,5 +1,5 @@
 const globalInfo = {
-    semester: "FALL2026",
+    semester: "SPRING2027",
     isRamadan: false
 }
 
