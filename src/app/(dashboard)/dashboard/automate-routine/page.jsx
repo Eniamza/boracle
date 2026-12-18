@@ -11,10 +11,12 @@ import ConstraintPanel from '@/components/automate-routine/ConstraintPanel';
 import RoutineResultCard from '@/components/automate-routine/RoutineResultCard';
 import SignInPrompt from '@/components/shared/SignInPrompt';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
 import { useLocalStorage } from '@/hooks/use-local-storage';
+import { useLiveSeats } from '@/hooks/use-live-seats';
 import { fetchBackupIndex, fetchCourses, normalizeSemester } from '@/lib/api/courseFetcher';
 import { generateRoutines } from '@/lib/automate-routine/generate';
-import { compareSections, facultyCodes } from '@/lib/automate-routine/model';
+import { compareSections, facultyCodes, seatInfo } from '@/lib/automate-routine/model';
 import { getRoutineTimings } from '@/constants/routineTimings';
 import globalInfo from '@/constants/globalInfo';
 import { useFaculty } from '@/app/contexts/FacultyContext';
@@ -28,7 +30,8 @@ const DEFAULT_CONSTRAINTS = {
   avoidFaculty: [],
   minDays: 2,
   maxDays: 5,
-  excludeKnownFull: false,
+  // Seat-based filtering only runs on live (current-semester) seats; see activeConstraints.
+  hideFullSections: true,
 };
 const DEFAULT_INPUTS = { items: [], constraints: DEFAULT_CONSTRAINTS };
 
@@ -73,6 +76,10 @@ const narrowItem = (item, base) => {
 
   return { pinned, facultyPins, byFaculty };
 };
+
+// Past-semester backups carry their final seat counts. Those say nothing about
+// registering now, so seat features use live current-semester seats only.
+const stripSeats = (rows) => rows.map(({ capacity, consumedSeat, ...row }) => row);
 
 const AutomateRoutinePage = () => {
   const { data: session } = useSession();
@@ -122,7 +129,7 @@ const AutomateRoutinePage = () => {
     setLoading(true);
 
     const apply = (rows) => {
-      if (!cancelled) setCourses(sortRows(rows));
+      if (!cancelled) setCourses(sortRows(selectedSemester === 'current' ? rows : stripSeats(rows || [])));
     };
 
     fetchCourses(selectedSemester === 'current' ? undefined : selectedSemester, {
@@ -166,11 +173,28 @@ const AutomateRoutinePage = () => {
 
   // ---------------------------------------------------------------- catalog cache & derived
 
+  const liveSeats = useLiveSeats(selectedSemester === 'current');
+
+  // Overlays the latest seat count on a row; rows held by old results and the
+  // preview pass through here too, so every seat on screen is live.
+  const withLiveSeats = useCallback(
+    (row) => {
+      const live = liveSeats?.[String(row.sectionId)];
+      return live ? { ...row, capacity: live.capacity, consumedSeat: live.consumedSeat } : row;
+    },
+    [liveSeats]
+  );
+
+  const seatedCourses = useMemo(
+    () => (liveSeats ? courses.map(withLiveSeats) : courses),
+    [courses, liveSeats, withLiveSeats]
+  );
+
   const { rowsByCode, titleByCode, courseList } = useMemo(() => {
     const rowsMap = new Map();
     const titleMap = new Map();
     const list = [];
-    courses.forEach((row) => {
+    seatedCourses.forEach((row) => {
       const code = row.courseCode;
       if (!code) return;
       if (!rowsMap.has(code)) {
@@ -185,9 +209,10 @@ const AutomateRoutinePage = () => {
       entry.count = rowsMap.get(entry.code)?.length || 0;
     });
     return { rowsByCode: rowsMap, titleByCode: titleMap, courseList: list };
-  }, [courses]);
+  }, [seatedCourses]);
 
-  const hasSeatData = useMemo(() => courses.some((row) => row.capacity != null), [courses]);
+  const hasSeatData = useMemo(() => seatedCourses.some((row) => row.capacity != null), [seatedCourses]);
+  const hideFull = hasSeatData && constraints.hideFullSections !== false;
 
   const pools = useMemo(
     () =>
@@ -233,25 +258,45 @@ const AutomateRoutinePage = () => {
       ...constraints,
       avoidSlots: (constraints.avoidSlots || []).filter((s) => slotLabels.includes(s)),
       avoidFaculty: (constraints.avoidFaculty || []).filter((f) => !preferredFacultySet.has(f)),
+      excludeKnownFull: hideFull,
     }),
-    [constraints, slotLabels, preferredFacultySet]
+    [constraints, slotLabels, preferredFacultySet, hideFull]
   );
 
-  const sortedResults = useMemo(() => {
-    if (!results?.routines?.length) return [];
+  // Seats move after a search, so fullness and seats-left are read live here rather
+  // than from the numbers the search saw. Ranks count only the routines still shown.
+  const { sortedResults, hiddenFullCount } = useMemo(() => {
+    if (!results?.routines?.length) return { sortedResults: [], hiddenFullCount: 0 };
     const accessor = sortAccessors[sortBy] || sortAccessors.days;
-    return results.routines
-      .map((routine, index) => ({ routine, index }))
-      .sort((a, b) => {
-        const ka = accessor(a.routine);
-        const kb = accessor(b.routine);
-        for (let i = 0; i < ka.length; i += 1) {
-          if (ka[i] !== kb[i]) return ka[i] - kb[i];
-        }
-        return a.index - b.index;
-      })
-      .map(({ routine, index }) => ({ routine, rank: index + 1 }));
-  }, [results, sortBy]);
+    const live = results.routines.map((routine) => {
+      const seats = routine.sections.map((row) => seatInfo(withLiveSeats(row)));
+      return {
+        routine,
+        full: seats.some((seat) => seat.knownFull),
+        keyed: {
+          ...routine,
+          seatsLeft: seats.some((seat) => seat.seatsLeft === null)
+            ? null
+            : seats.reduce((sum, seat) => sum + seat.seatsLeft, 0),
+        },
+      };
+    });
+    const shown = hideFull ? live.filter((entry) => !entry.full) : live;
+    return {
+      hiddenFullCount: live.length - shown.length,
+      sortedResults: shown
+        .map((entry, index) => ({ ...entry, index }))
+        .sort((a, b) => {
+          const ka = accessor(a.keyed);
+          const kb = accessor(b.keyed);
+          for (let i = 0; i < ka.length; i += 1) {
+            if (ka[i] !== kb[i]) return ka[i] - kb[i];
+          }
+          return a.index - b.index;
+        })
+        .map(({ routine, index }) => ({ routine, rank: index + 1 })),
+    };
+  }, [results, sortBy, hideFull, withLiveSeats]);
 
   // ---------------------------------------------------------------- actions
 
@@ -395,9 +440,9 @@ const AutomateRoutinePage = () => {
     (rows) =>
       rows.map((row) => {
         const { facultyName, facultyEmail, imgUrl } = getFacultyDetails(row.faculties);
-        return { ...row, employeeName: facultyName, employeeEmail: facultyEmail, imgUrl };
+        return { ...withLiveSeats(row), employeeName: facultyName, employeeEmail: facultyEmail, imgUrl };
       }),
-    [getFacultyDetails]
+    [getFacultyDetails, withLiveSeats]
   );
 
   const adopt = useCallback(
@@ -462,27 +507,27 @@ const AutomateRoutinePage = () => {
   // inline arrows here would re-render every visible routine on any keystroke.
   const handlePreview = useCallback(
     (routine, rank) => {
-      setPreview({ routine, title: rank ? `Routine #${rank}` : 'Routine', courses: enrich(routine.sections) });
+      setPreview({ routine, title: rank ? `Routine #${rank}` : 'Routine' });
       setPreviewOpen(true);
     },
-    [enrich]
+    []
   );
   const handleSave = useCallback((routine) => saveRoutine(routine, routine.signature), [saveRoutine]);
 
-  const visibleCount = Math.min(displayCount, results?.routines?.length || 0);
+  const visibleCount = Math.min(displayCount, sortedResults.length);
+  const previewCourses = useMemo(() => (preview ? enrich(preview.routine.sections) : []), [preview, enrich]);
 
   // Rows for the embedded grids, enriched once per visible window rather than per render.
   const visibleRows = useMemo(() => {
     const map = new Map();
-    if (!results?.routines) return map;
-    results.routines.slice(0, visibleCount).forEach((routine) => {
+    sortedResults.slice(0, visibleCount).forEach(({ routine }) => {
       map.set(routine.signature, enrich(routine.sections));
     });
     return map;
-  }, [results, visibleCount, enrich]);
+  }, [sortedResults, visibleCount, enrich]);
 
   const sentinelRef = useRef(null);
-  const hasMore = !!results?.routines?.length && displayCount < results.routines.length;
+  const hasMore = displayCount < sortedResults.length;
 
   useEffect(() => {
     if (!hasMore) return undefined;
@@ -617,7 +662,7 @@ const AutomateRoutinePage = () => {
             key,
             label: 'Allow full sections',
             action: () => {
-              patchConstraints({ excludeKnownFull: false });
+              patchConstraints({ hideFullSections: false });
               setPendingRegen(true);
             },
           });
@@ -765,7 +810,6 @@ const AutomateRoutinePage = () => {
           slotLabels={slotLabels}
           facultyOptions={facultyOptions}
           preferredFacultyMap={preferredFacultyMap}
-          showSeatToggle={hasSeatData}
         />
       )}
 
@@ -827,7 +871,7 @@ const AutomateRoutinePage = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    patchConstraints({ avoidDays: [], avoidSlots: [], avoidFaculty: [], excludeKnownFull: false });
+                    patchConstraints({ avoidDays: [], avoidSlots: [], avoidFaculty: [], hideFullSections: false });
                     setPendingRegen(true);
                   }}
                   className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
@@ -867,6 +911,9 @@ const AutomateRoutinePage = () => {
                     {results.totalFound} routine{results.totalFound === 1 ? '' : 's'}
                   </span>{' '}
                   &middot; showing {visibleCount}
+                  {hiddenFullCount > 0 && (
+                    <span className="text-gray-500 dark:text-gray-400"> &middot; {hiddenFullCount} hidden as full</span>
+                  )}
                   {results.capped && results.cappedReason === 'budget' && (
                     <span className="text-gray-500 dark:text-gray-400">
                       {' '}
@@ -895,8 +942,28 @@ const AutomateRoutinePage = () => {
                       {option.label}
                     </button>
                   ))}
+                  {hasSeatData && (
+                    <label className="ml-1.5 pl-3 border-l border-gray-300 dark:border-gray-700 flex items-center gap-2 cursor-pointer text-xs font-medium text-gray-700 dark:text-gray-300">
+                      <Switch
+                        checked={hideFull}
+                        onCheckedChange={(hideFullSections) => {
+                          patchConstraints({ hideFullSections });
+                          // Also reruns the search, so full sections stop crowding out open ones.
+                          setPendingRegen(true);
+                        }}
+                        aria-label="Hide routines with full sections"
+                      />
+                      Hide full sections
+                    </label>
+                  )}
                 </div>
               </div>
+
+              {!sortedResults.length && (
+                <p className="text-sm text-gray-600 dark:text-gray-400">
+                  Every routine here has a full section — turn off &ldquo;Hide full sections&rdquo; to see them.
+                </p>
+              )}
 
               <div className="grid gap-5 lg:grid-cols-2 items-start">
                 {sortedResults.slice(0, displayCount).map(({ routine, rank }) => (
@@ -928,7 +995,7 @@ const AutomateRoutinePage = () => {
       {preview && (
         <RoutineView
           title={preview.title}
-          courses={preview.courses}
+          courses={previewCourses}
           isOpen={previewOpen}
           onClose={() => setPreviewOpen(false)}
           onSave={() => saveRoutine(preview.routine, preview.routine.signature)}
@@ -936,6 +1003,7 @@ const AutomateRoutinePage = () => {
           showExportButton
           fitWeek
           showDailySpan
+          showSeats={hasSeatData}
         />
       )}
 

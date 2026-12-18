@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import { Download, Eye, Save } from 'lucide-react';
 import RoutineTableGrid from '@/components/routine/RoutineTableGrid';
 import MetricExplainer from '@/components/automate-routine/MetricExplainer';
-import { computeDailySpans } from '@/lib/automate-routine/model';
+import { computeDailySpans, seatInfo } from '@/lib/automate-routine/model';
 
 export const formatMinutes = (minutes) => {
   const h = Math.floor(minutes / 60);
@@ -35,7 +35,11 @@ const RoutineResultCard = React.memo(({
   onAdopt,
   onSave,
 }) => {
-  const seats = routine.seatsLeft;
+  // From the (live-seated) rows, not routine.seatsLeft, which is frozen at search time.
+  const seats = useMemo(() => {
+    const info = courses.map(seatInfo);
+    return info.some((seat) => seat.seatsLeft === null) ? null : info.reduce((sum, seat) => sum + seat.seatsLeft, 0);
+  }, [courses]);
 
   const dailySpans = useMemo(() => computeDailySpans(courses), [courses]);
 
@@ -81,7 +85,7 @@ const RoutineResultCard = React.memo(({
       </div>
 
       <div className="mt-3 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <RoutineTableGrid selectedCourses={courses} compact showRemoveButtons={false} forceDesktop showDailySpan />
+        <RoutineTableGrid selectedCourses={courses} compact showRemoveButtons={false} forceDesktop showDailySpan showSeats={showSeats} />
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">

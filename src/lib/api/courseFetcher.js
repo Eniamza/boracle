@@ -44,6 +44,22 @@ const readJson = async (url, errorLabel) => {
 
 const asSections = (data) => (Array.isArray(data) ? data : (data.sections || []));
 
+/**
+ * Current-semester seat counts, straight from the CDN and never cached (see
+ * stripLiveSeats). Returns { [sectionId]: { capacity, consumedSeat } }. Keep it
+ * current with the Mercure `seatstatus` stream, as useLiveSeats does.
+ */
+export const fetchLiveSeats = async () => {
+  const response = await fetch(CURRENT_COURSES_URL, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`Failed to fetch live seats: ${response.status}`);
+  const seats = {};
+  asSections(await response.json()).forEach(({ sectionId, capacity, consumedSeat }) => {
+    if (sectionId == null) return;
+    seats[String(sectionId)] = { capacity, consumedSeat };
+  });
+  return seats;
+};
+
 // Normalize semester format to uppercase (e.g., "Spring2026" -> "SPRING2026", "SPRING26" -> "SPRING2026")
 export const normalizeSemester = (semester) => {
   if (!semester) return null;

@@ -35,6 +35,8 @@ const RoutineTableGrid = ({
   hoverRemove = false,
   previewCourses = [],
   showDailySpan = false,
+  // Opt-in: booked/capacity in each cell's corner, and full sections drawn red.
+  showSeats = false,
 }) => {
   const routineRef = useRef(null);
   const [hoveredCourse, setHoveredCourse] = useState(null);
@@ -276,6 +278,12 @@ const RoutineTableGrid = ({
 
                               const isPreview = !!course.isPreview;
                               const isPendingRemove = canHoverRemove && !isPreview && pendingRemoveId === course.sectionId;
+                              const consumed = Number(course.consumedSeat);
+                              const capacity = Number(course.capacity);
+                              const hasSeats = showSeats && course.consumedSeat != null && course.capacity != null
+                                && Number.isFinite(consumed) && Number.isFinite(capacity);
+                              const isFull = hasSeats && consumed >= capacity;
+                              const seatTitle = isFull ? 'Section is full' : `${capacity - consumed} seats left`;
 
                               return (
                                 <div
@@ -291,7 +299,7 @@ const RoutineTableGrid = ({
                                       : 'bg-emerald-50/80 dark:bg-emerald-900/30 border-l-4 border-dashed border-emerald-500 text-emerald-900 dark:text-emerald-100 ring-1 ring-emerald-400/50 opacity-90'
                                     : isPendingRemove
                                     ? 'cell-glow-conflict bg-red-100 dark:bg-red-900/60 border-l-4 border-red-600 text-red-900 dark:text-red-50 ring-1 ring-red-500 shadow-[0_2px_10px_-3px_rgba(239,68,68,0.4)]'
-                                    : conflict
+                                    : conflict || isFull
                                       ? 'cell-glow-conflict bg-red-50/90 dark:bg-red-900/30 border-l-4 border-red-500 text-red-900 dark:text-red-100 shadow-[0_2px_10px_-3px_rgba(239,68,68,0.2)] hover:shadow-[0_4px_12px_-2px_rgba(239,68,68,0.3)]'
                                       : isLab
                                         ? 'cell-glow-lab bg-purple-50/90 dark:bg-purple-900/30 border-l-4 border-purple-500 text-purple-900 dark:text-purple-100 shadow-[0_2px_10px_-3px_rgba(168,85,247,0.2)] hover:shadow-[0_4px_12px_-2px_rgba(168,85,247,0.3)]'
@@ -348,20 +356,42 @@ const RoutineTableGrid = ({
                                   </div>
                                   )}
 
-                                  {compact && course.faculties && (
-                                    <div className="opacity-70 mt-0.5 hidden @md:flex items-center gap-1 font-medium leading-tight text-[9px] @2xl:text-[10px]">
-                                      <User className="w-3 h-3 shrink-0 hidden @2xl:block" />
-                                      <span className="truncate">{course.faculties}</span>
+                                  {compact && (course.faculties || hasSeats) && (
+                                    // Seats share the faculty line, or wrap below it when they don't both fit
+                                    <div className="mt-0.5 flex flex-wrap items-center gap-x-1 font-medium leading-tight text-[8px] @md:text-[9px] @2xl:text-[10px]">
+                                      {course.faculties && (
+                                        <span className="opacity-70 min-w-0 max-w-full hidden @md:flex items-center gap-1">
+                                          <User className="w-3 h-3 shrink-0 hidden @2xl:block" />
+                                          <span className="truncate">{course.faculties}</span>
+                                        </span>
+                                      )}
+                                      {hasSeats && (
+                                        <span
+                                          className={`ml-auto tabular-nums ${isFull ? 'font-bold text-red-700 dark:text-red-300' : 'opacity-70'}`}
+                                          title={seatTitle}
+                                        >
+                                          {consumed}/{capacity}
+                                        </span>
+                                      )}
                                     </div>
                                   )}
 
                                   {!compact && course.faculties && (
-                                    <div className="opacity-70 mt-0.5 flex items-center gap-1 font-medium text-[11px]">
+                                    <div className={`opacity-70 mt-0.5 flex items-center gap-1 font-medium text-[11px] ${showSeats ? 'pr-9' : ''}`}>
                                       <svg className="w-3 h-3 opacity-70 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                       </svg>
                                       <span className="truncate">{course.faculties}</span>
                                     </div>
+                                  )}
+
+                                  {!compact && hasSeats && (
+                                    <span
+                                      className={`absolute bottom-1 right-1.5 tabular-nums leading-none text-[10px] ${isFull ? 'font-bold text-red-700 dark:text-red-300' : 'font-medium opacity-70'}`}
+                                      title={seatTitle}
+                                    >
+                                      {consumed}/{capacity}
+                                    </span>
                                   )}
 
                                   {showRemoveButtons && onRemoveCourse && !isPreview && (

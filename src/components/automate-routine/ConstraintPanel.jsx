@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
-import { Switch } from '@/components/ui/switch';
 import MultiSelectDropdown from '@/components/automate-routine/MultiSelectDropdown';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { DAY_ORDER } from '@/lib/automate-routine/model';
@@ -62,7 +61,6 @@ const ConstraintPanel = ({
   slotLabels = [],
   facultyOptions = [],
   preferredFacultyMap = {},
-  showSeatToggle = false,
 }) => {
   const [facultySearch, setFacultySearch] = useState('');
   const [showAllFaculty, setShowAllFaculty] = useState(false);
@@ -257,20 +255,6 @@ const ConstraintPanel = ({
         />
       </div>
 
-      {showSeatToggle && (
-        <label className="mt-4 flex items-center justify-between gap-3 cursor-pointer">
-          <span className="text-sm text-gray-700 dark:text-gray-300">
-            Skip sections that are full
-            <span className="block text-xs text-gray-500 dark:text-gray-400">
-              Seat counts come from this semester&apos;s snapshot
-            </span>
-          </span>
-          <Switch
-            checked={!!constraints.excludeKnownFull}
-            onCheckedChange={(excludeKnownFull) => onChange({ excludeKnownFull })}
-          />
-        </label>
-      )}
     </div>
   );
 };

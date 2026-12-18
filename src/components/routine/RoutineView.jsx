@@ -41,6 +41,7 @@ const RoutineView = ({
     showExportButton = true,
     onEdit,
     showDailySpan = false,
+    showSeats = false,
 }) => {
     const isNarrow = useIsNarrow();
     const internalRoutineRef = useRef(null);
@@ -223,6 +224,7 @@ const RoutineView = ({
                     compact={fitWeek && isNarrow}
                     showRooms
                     showDailySpan={showDailySpan}
+                    showSeats={showSeats}
                 />
             </div>
         </div>
@@ -307,6 +309,7 @@ const RoutineView = ({
                                 compact
                                 showRooms
                                 showDailySpan={showDailySpan}
+                                showSeats={showSeats}
                             />
                         </div>
                     ) : (
@@ -316,6 +319,7 @@ const RoutineView = ({
                             onRemoveCourse={onRemoveCourse}
                             className="h-full"
                             showDailySpan={showDailySpan}
+                            showSeats={showSeats}
                         />
                     )}
                 </div>
@@ -343,6 +347,7 @@ const RoutineView = ({
                             forceDesktop={true}
                             className=""
                             showDailySpan={showDailySpan}
+                            showSeats={showSeats}
                         />
                     </div>
                 </div>
