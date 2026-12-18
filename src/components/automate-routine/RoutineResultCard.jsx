@@ -3,6 +3,8 @@
 import React, { useMemo } from 'react';
 import { Download, Eye, Save } from 'lucide-react';
 import RoutineTableGrid from '@/components/routine/RoutineTableGrid';
+import PhoneWeekView from '@/components/routine/PhoneWeekView';
+import { useIsMobile } from '@/hooks/use-mobile';
 import MetricExplainer from '@/components/automate-routine/MetricExplainer';
 import { computeDailySpans, seatInfo } from '@/lib/automate-routine/model';
 
@@ -41,10 +43,11 @@ const RoutineResultCard = React.memo(({
     return info.some((seat) => seat.seatsLeft === null) ? null : info.reduce((sum, seat) => sum + seat.seatsLeft, 0);
   }, [courses]);
 
+  const isMobile = useIsMobile();
   const dailySpans = useMemo(() => computeDailySpans(courses), [courses]);
 
   return (
-    <div className="min-w-0 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+    <div className="min-w-0 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {rank != null && (
           <span className="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">#{rank}</span>
@@ -84,32 +87,40 @@ const RoutineResultCard = React.memo(({
         )}
       </div>
 
-      <div className="mt-3 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-        <RoutineTableGrid selectedCourses={courses} compact showRemoveButtons={false} forceDesktop showDailySpan showSeats={showSeats} />
-      </div>
+      {isMobile ? (
+        <div className="mt-3">
+          <PhoneWeekView courses={courses} showSeats={showSeats} />
+        </div>
+      ) : (
+        <div className="mt-3 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+          <RoutineTableGrid selectedCourses={courses} compact showRemoveButtons={false} forceDesktop showDailySpan showSeats={showSeats} />
+        </div>
+      )}
 
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => onPreview(routine, rank)}
+          aria-label="Preview"
           className="px-3 py-2 rounded-lg text-sm font-medium bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-gray-700 flex items-center gap-1.5 transition-colors"
         >
           <Eye className="w-4 h-4" />
-          Preview
+          <span className="hidden sm:inline">Preview</span>
         </button>
         <button
           type="button"
           onClick={() => onAdopt(routine)}
+          aria-label="Load into PrePreReg"
           className="px-3 py-2 rounded-lg text-sm font-medium bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100 border border-gray-200 dark:border-gray-700 flex items-center gap-1.5 transition-colors"
         >
           <Download className="w-4 h-4" />
-          Load into PrePreReg
+          <span className="hidden sm:inline">Load into PrePreReg</span>
         </button>
         <button
           type="button"
           onClick={() => onSave(routine)}
           disabled={saving}
-          className="px-3 py-2 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 transition-colors disabled:opacity-60 disabled:pointer-events-none"
+          className="px-3 py-2 rounded-lg text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white flex flex-1 sm:flex-none items-center justify-center gap-1.5 transition-colors disabled:opacity-60 disabled:pointer-events-none"
         >
           <Save className="w-4 h-4" />
           {saving ? 'Saving...' : 'Save routine'}

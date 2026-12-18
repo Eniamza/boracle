@@ -2,6 +2,7 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { X, Save, Download, Pencil } from 'lucide-react';
 import RoutineTableGrid from '@/components/routine/RoutineTableGrid';
+import PhoneWeekView from '@/components/routine/PhoneWeekView';
 import { exportRoutineToPNG } from '@/components/routine/ExportRoutinePNG';
 import { useIsMobile } from '@/hooks/use-mobile';
 
@@ -33,9 +34,9 @@ const RoutineView = ({
     isOpen = true, // When false, animate out then call onClose
     isOwner = false,
     mobileAction,
-    // Opt-in: always show the week table (not the day-card mobile view), using the
-    // compact grid on narrower screens so it never scrolls sideways. Off by default
-    // so existing consumers are unaffected.
+    // Opt-in: show the whole week at every size (PhoneWeekView on phones instead of the
+    // day-card view, the compact table on narrower desktops) so it never scrolls
+    // sideways. Off by default so existing consumers are unaffected.
     fitWeek = false,
     routineRefProp, // Allow parent to access ref
     showExportButton = true,
@@ -300,18 +301,7 @@ const RoutineView = ({
                 {/* Grid — scrollable */}
                 <div className="flex-1 overflow-auto px-3 pt-3 pb-4 min-w-0" ref={routineRef}>
                     {fitWeek ? (
-                        <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
-                            <RoutineTableGrid
-                                selectedCourses={courses}
-                                showRemoveButtons={showRemoveButtons}
-                                onRemoveCourse={onRemoveCourse}
-                                forceDesktop
-                                compact
-                                showRooms
-                                showDailySpan={showDailySpan}
-                                showSeats={showSeats}
-                            />
-                        </div>
+                        <PhoneWeekView courses={courses} showSeats={showSeats} />
                     ) : (
                         <RoutineTableGrid
                             selectedCourses={courses}
