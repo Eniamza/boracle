@@ -35,6 +35,26 @@ export const setCache = async (key, data, ttl) => {
 };
 
 /**
+ * Reads, changes and writes an entry in one transaction, so two updates at once
+ * (or in two tabs) can't overwrite each other.
+ * @param {string} key
+ * @param {(data: any|undefined) => any} update - Gets the current data, returns the new data
+ * @param {number} ttl - Time to live in milliseconds
+ */
+export const updateCache = async (key, update, ttl) => {
+  if (!canUseIDB()) return;
+  try {
+    const db = await initDB();
+    const tx = db.transaction(STORE_NAME, 'readwrite');
+    const cached = await tx.store.get(key);
+    await tx.store.put({ data: update(cached?.data), expiresAt: Date.now() + ttl }, key);
+    await tx.done;
+  } catch (err) {
+    console.error('Error updating cache in IDB:', err);
+  }
+};
+
+/**
  * Retrieves data from IndexedDB if it exists and hasn't expired.
  * @param {string} key 
  * @returns {any|null} The cached data or null if expired/missing
