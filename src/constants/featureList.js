@@ -11,6 +11,14 @@ const featureList = [
     },
     {
         index: 2,
+        title: "Automate Routine",
+        description: "Pick your courses, set the days, times and faculty to avoid, and get conflict-free routines ranked for you",
+        footer: "🟢 Live",
+        href: "/automate-routine",
+        dashboardHref: "/dashboard/automate-routine"
+    },
+    {
+        index: 3,
         title: "Merge Routines",
         description: "Easily merge your friends' routines and optimize your schedule. Homies Unite!",
         footer: "🟢 Live",
@@ -18,7 +26,7 @@ const featureList = [
         dashboardHref: "/dashboard/merge-routines"
     },
     {
-        index: 3,
+        index: 4,
         title: "Swap Courses",
         description: "A centralized platform to swap courses with other students. No more endless emails and waiting for replies!",
         footer: "🟢 Live",
@@ -26,7 +34,7 @@ const featureList = [
         dashboardHref: "/dashboard/courseswap"
     },
     {
-        index: 4,
+        index: 5,
         title: "Course Directory",
         description: `A comprehensive directory of Resources. No more "bhai notes hobe?"`,
         footer: "🟢 Live",
@@ -34,7 +42,7 @@ const featureList = [
         dashboardHref: "/dashboard/course-materials"
     },
     {
-        index: 5,
+        index: 6,
         title: "Gradesheet Analyzer",
         description: "Calculate Retakes, See Grade Tolerances and Beautiful Charts!",
         footer: "🟢 Live",
@@ -42,7 +50,7 @@ const featureList = [
         dashboardHref: "/dashboard/gradesheet"
     },
     {
-        index: 6,
+        index: 7,
         title: "Chicken Coop",
         description: "Discover available lab rooms at any time, no more wandering around campus",
         footer: "🟢 Live",

@@ -1,4 +1,4 @@
-import { Home, Sigma, Star, ChevronsLeftRightEllipsis, Hammer, Cable, BookOpen, Users, ArrowRightLeft, FileText, LineChart, Drumstick } from "lucide-react"
+import { Home, Sigma, Star, ChevronsLeftRightEllipsis, Hammer, Cable, BookOpen, Users, ArrowRightLeft, FileText, LineChart, Drumstick, Wand2 } from "lucide-react"
 
 const sidebarGroups = [
     {
@@ -21,6 +21,13 @@ const sidebarGroups = [
                 href: '/dashboard/preprereg',
                 description: 'The PrePreReg we love is now in Oracle! Build your routine with ease and get the best possible schedule based on live data',
                 icon: Hammer,
+                enabled: true
+            },
+            {
+                title: 'Automate Routine',
+                href: '/dashboard/automate-routine',
+                description: 'Pick your courses, set the days, times and faculty to avoid, and get conflict-free routines ranked for you',
+                icon: Wand2,
                 enabled: true
             },
             {
