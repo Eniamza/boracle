@@ -83,7 +83,10 @@ const preparePools = (targets, constraints) => {
       exhausted.push({ courseCode: target.courseCode, index, candidates: 0, reason: 'noSections', blockers });
     } else if (!candidates.length) {
       const [topKey, topCount] = Object.entries(blockers).sort((a, b) => b[1] - a[1])[0] || ['unknown', rows.length];
-      const [reason, constraint] = topKey.split(':');
+      // Split on the first colon only: slot constraints ("02:00 PM-03:20 PM") contain colons.
+      const cut = topKey.indexOf(':');
+      const reason = cut === -1 ? topKey : topKey.slice(0, cut);
+      const constraint = cut === -1 ? '' : topKey.slice(cut + 1);
       exhausted.push({
         courseCode: target.courseCode,
         index,
