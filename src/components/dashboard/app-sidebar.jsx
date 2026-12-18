@@ -1,5 +1,6 @@
 "use client"
 
+import { useRef } from "react"
 import { Home, Sigma, Star, ChevronsLeftRightEllipsis, Calendar, Settings, LogOut, BookOpen, Users } from "lucide-react"
 import { useSession, signOut } from "next-auth/react"
 
@@ -16,11 +17,15 @@ import {
   SidebarFooter,
   useSidebar
 } from "@/components/ui/sidebar"
+import { AUTOMATE_ROUTINE_HREF, GlowRing, NudgeBeside, useAutomateRoutineNudge } from "@/components/tutorials/AutomateRoutineNudge"
 import sidebarGroups from "@/constants/sideBarItems"
 import sidebarAdminGroups from "@/constants/sideBarAdminItems"
 
 export function AppSidebar() {
   const { data: session, status } = useSession()
+  const { isMobile } = useSidebar()
+  const nudge = useAutomateRoutineNudge()
+  const nudgeAnchor = useRef(null)
 
   console.log("Session data in Sidebar:", session)
 
@@ -81,8 +86,13 @@ export function AppSidebar() {
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu className="space-y-1">
-                {group.items.filter(item => item.enabled !== false).map((item, index) => (
-                  <SidebarMenuItem key={index}>
+                {group.items.filter(item => item.enabled !== false).map((item, index) => {
+                  const isNudged = nudge.show && item.href === AUTOMATE_ROUTINE_HREF
+                  return (
+                  <SidebarMenuItem key={index} ref={isNudged ? nudgeAnchor : undefined}>
+                    {isNudged && <GlowRing />}
+                    {/* In the phone drawer the glow is enough; the menu button already carried the message */}
+                    {isNudged && !isMobile && <NudgeBeside anchorRef={nudgeAnchor} onDismiss={nudge.dismiss} />}
                     <SidebarMenuButton
                       asChild
                       className="w-full hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-950/50 dark:hover:text-blue-300 rounded-lg px-3 py-2.5 transition-all duration-200 group data-[active=true]:bg-blue-600 data-[active=true]:text-white dark:data-[active=true]:bg-blue-600 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
@@ -94,7 +104,8 @@ export function AppSidebar() {
                       </a>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
-                ))}
+                  )
+                })}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
