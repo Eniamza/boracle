@@ -37,21 +37,21 @@ const SemesterSwitcher = ({ selectedSemester, pastSemesters = [], onChange }) =>
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={`h-[50px] px-4 rounded-lg flex items-center gap-2 transition-colors text-sm font-medium whitespace-nowrap border ${
+        className={`w-full sm:w-auto h-[50px] px-4 rounded-lg flex items-center gap-2 transition-colors text-sm font-medium whitespace-nowrap border ${
           isCurrent
             ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
             : 'bg-amber-50 dark:bg-amber-900/20 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
         }`}
       >
         <Calendar className="w-4 h-4" />
-        <span className="hidden sm:inline">
+        <span className="flex-1 text-left">
           {isCurrent ? `Current (${globalInfo.semester})` : selectedSemester.replace(/([A-Z])/g, ' $1').trim()}
         </span>
         <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
-        <div className="absolute left-0 mt-2 w-60 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-50 overflow-hidden">
+        <div className="absolute left-0 mt-2 w-full sm:w-60 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xl z-50 overflow-hidden">
           <button
             type="button"
             onClick={() => {

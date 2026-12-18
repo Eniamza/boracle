@@ -7,12 +7,14 @@ import { toast } from 'sonner';
 import RoutineView from '@/components/routine/RoutineView';
 import SemesterSwitcher from '@/components/automate-routine/SemesterSwitcher';
 import TargetCourseCard from '@/components/automate-routine/TargetCourseCard';
+import { PhoneCourseList, PhoneGenerateBar, PhoneRules } from '@/components/automate-routine/PhonePickers';
 import ConstraintPanel from '@/components/automate-routine/ConstraintPanel';
 import RoutineResultCard from '@/components/automate-routine/RoutineResultCard';
 import SignInPrompt from '@/components/shared/SignInPrompt';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { useLocalStorage } from '@/hooks/use-local-storage';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { useLiveSeats } from '@/hooks/use-live-seats';
 import { fetchBackupIndex, fetchCourses, normalizeSemester } from '@/lib/api/courseFetcher';
 import { generateRoutines } from '@/lib/automate-routine/generate';
@@ -84,6 +86,7 @@ const stripSeats = (rows) => rows.map(({ capacity, consumedSeat, ...row }) => ro
 const AutomateRoutinePage = () => {
   const { data: session } = useSession();
   const { getFacultyDetails } = useFaculty();
+  const isMobile = useIsMobile();
 
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -436,6 +439,15 @@ const AutomateRoutinePage = () => {
     if (hasRun && pools.length) runGenerate();
   }, [pendingRegen, loading, hasRun, pools, runGenerate]);
 
+  // On phones the results land below the fold, so a tapped Generate brings them into view.
+  const resultsRef = useRef(null);
+  const scrollToResults = useRef(false);
+  useEffect(() => {
+    if (!scrollToResults.current) return;
+    scrollToResults.current = false;
+    resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [results]);
+
   const enrich = useCallback(
     (rows) =>
       rows.map((row) => {
@@ -681,8 +693,11 @@ const AutomateRoutinePage = () => {
       ? 'One of your courses has no sections left — change its section or faculty picks.'
       : null;
 
+  // Fresh results need no Generate button, so the bar steps aside until an input changes.
+  const showGenerateBar = isMobile && items.length > 0 && (!hasRun || dirty || generating);
+
   return (
-    <div className="container mx-auto px-3 sm:px-6 py-6 space-y-5">
+    <div className={`container mx-auto px-3 sm:px-6 pt-6 space-y-5 ${showGenerateBar ? 'pb-28' : 'pb-6'}`}>
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
           <Wand2 className="w-6 h-6 text-blue-600 dark:text-blue-400" />
@@ -719,7 +734,7 @@ const AutomateRoutinePage = () => {
                 toast.error(`No course matches "${searchTerm.trim()}" in this semester`);
               }
             }}
-            placeholder="Add a course by code or title… e.g. CSE101 or Calculus"
+            placeholder={isMobile ? 'Add a course, e.g. CSE101' : 'Add a course by code or title… e.g. CSE101 or Calculus'}
             aria-label="Search courses to add"
             className="w-full h-[50px] pl-11 pr-4 bg-white dark:bg-gray-900 border-2 border-gray-400 dark:border-gray-600 rounded-lg text-gray-900 dark:text-gray-100 placeholder-gray-500 font-medium focus:outline-none focus:border-blue-600 dark:focus:border-blue-400 shadow-sm transition-colors"
           />
@@ -730,7 +745,7 @@ const AutomateRoutinePage = () => {
                   key={match.code}
                   type="button"
                   onClick={() => addCourse(match.code)}
-                  className="w-full flex items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                  className="w-full flex items-center justify-between gap-3 px-4 py-3 md:py-2.5 text-left text-sm hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                 >
                   <span className="font-medium text-gray-900 dark:text-white">{match.code}</span>
                   <span className="text-gray-500 dark:text-gray-400 truncate">{match.title}</span>
@@ -747,11 +762,10 @@ const AutomateRoutinePage = () => {
           <button
             type="button"
             onClick={seedFromPreprereg}
-            className="h-[50px] px-4 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-sm font-medium flex items-center gap-2 whitespace-nowrap transition-colors"
+            className="h-[50px] px-4 rounded-lg border border-gray-300 dark:border-gray-600 bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-sm font-medium flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
           >
             <Sparkles className="w-4 h-4" />
-            <span className="hidden sm:inline">From PrePreReg ({selectedCourses.length})</span>
-            <span className="sm:hidden">PrePreReg</span>
+            From PrePreReg ({selectedCourses.length})
           </button>
         )}
       </div>
@@ -777,6 +791,16 @@ const AutomateRoutinePage = () => {
             Search courses above by code or title to generate conflict-free routines.
           </p>
         </div>
+      ) : isMobile ? (
+        <PhoneCourseList
+          items={items}
+          rowsByCode={rowsByCode}
+          titleByCode={titleByCode}
+          pools={pools}
+          getConflictMessage={getCourseConflictMessage}
+          onPatchItem={patchItem}
+          onRemove={removeCourse}
+        />
       ) : (
         <div className="space-y-3">
           {items.map((item) => {
@@ -803,7 +827,17 @@ const AutomateRoutinePage = () => {
       </div>
 
       <div className="space-y-4 min-w-0">
-      {items.length > 0 && (
+      {items.length > 0 && isMobile && (
+        <PhoneRules
+          constraints={activeConstraints}
+          onChange={patchConstraints}
+          slotLabels={slotLabels}
+          facultyOptions={facultyOptions}
+          preferredFacultyMap={preferredFacultyMap}
+        />
+      )}
+
+      {items.length > 0 && !isMobile && (
         <ConstraintPanel
           constraints={activeConstraints}
           onChange={patchConstraints}
@@ -813,7 +847,7 @@ const AutomateRoutinePage = () => {
         />
       )}
 
-      {items.length > 0 && (
+      {items.length > 0 && !isMobile && (
         <div>
           <button
             type="button"
@@ -837,7 +871,7 @@ const AutomateRoutinePage = () => {
 
       {/* Results */}
       {results && (
-        <div className="space-y-3">
+        <div ref={resultsRef} className="space-y-3 scroll-mt-20">
           {results.exhausted.length > 0 && (
             <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700/60 rounded-lg p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1.5 min-w-0">
@@ -1004,6 +1038,18 @@ const AutomateRoutinePage = () => {
           fitWeek
           showDailySpan
           showSeats={hasSeatData}
+        />
+      )}
+
+      {showGenerateBar && (
+        <PhoneGenerateBar
+          onGenerate={() => {
+            scrollToResults.current = true;
+            runGenerate();
+          }}
+          generating={generating}
+          hasRun={hasRun}
+          disabledReason={loading ? 'Loading the course catalog…' : disabledReason}
         />
       )}
 
