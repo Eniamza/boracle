@@ -8,7 +8,6 @@ const CURRENT_COURSES_URL = 'https://usis-cdn.eniamza.com/connect.json';
 // consumer used to re-download it. It is cached in IDB per semester instead.
 const CATALOG_TTL_CURRENT = 60 * 60 * 1000;            // 1 hour — sections/schedules shift during pre-reg
 const CATALOG_TTL_PAST = 30 * 24 * 60 * 60 * 1000;     // 30 days — backups are immutable
-const BACKUP_INDEX_TTL = 6 * 60 * 60 * 1000;
 const BACKUP_INDEX_CACHE_KEY = 'catalog_backup_index';
 
 const catalogCacheKey = (semester) => `catalog_${semester || 'CURRENT'}`;
@@ -55,30 +54,34 @@ export const normalizeSemester = (semester) => {
   return `${season}${year}`;
 };
 
+// The current semester's entry is re-stamped on every backup run, so it is left out:
+// only a change to the past semesters is worth a re-render.
+const pastSemestersKey = (backups) => JSON.stringify((backups || []).filter((b) => !b.isCurrent));
+
 /**
- * Fetches the backup index from the CDN and returns the backups array.
- */
-/**
+ * Returns the backups array from the CDN's backup index. A cached copy is returned
+ * at once but always rechecked: it is a small file, and trusting an old one hides the
+ * semester that just ended until the cache expires.
+ *
  * @param {{onRevalidated?: (backups: Array) => void}} [options]
- *   onRevalidated fires when a background refresh replaces a stale copy, so the
+ *   onRevalidated fires when the recheck finds different past semesters, so the
  *   caller can re-render with data that landed after it already returned.
  */
 export const fetchBackupIndex = async ({ onRevalidated } = {}) => {
   const download = () => dedupe(BACKUP_INDEX_CACHE_KEY, async () => {
     const data = await readJson(BACKUP_INDEX_URL, 'Failed to fetch backup index');
     const backups = data.backups || [];
-    await setCache(BACKUP_INDEX_CACHE_KEY, backups, BACKUP_INDEX_TTL);
+    await setCache(BACKUP_INDEX_CACHE_KEY, backups, 0);
     return backups;
   });
 
   const entry = await getCacheEntry(BACKUP_INDEX_CACHE_KEY);
   if (entry) {
-    // Stale: hand back what we have, then push the refreshed copy to the caller
-    if (entry.isStale) {
-      download()
-        .then(fresh => onRevalidated?.(fresh))
-        .catch(err => console.error('Backup index refresh failed:', err));
-    }
+    download()
+      .then(fresh => {
+        if (pastSemestersKey(fresh) !== pastSemestersKey(entry.data)) onRevalidated?.(fresh);
+      })
+      .catch(err => console.error('Backup index refresh failed:', err));
     return entry.data;
   }
 
