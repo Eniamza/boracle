@@ -383,6 +383,8 @@ const AutomateRoutinePage = () => {
     }, 0);
   }, [pools, activeConstraints]);
 
+  // Reruns a search once state changes have rendered. Callers that patch constraints
+  // set this instead of calling runGenerate, which would still hold the old ones.
   useEffect(() => {
     if (!pendingRegen || loading) return;
     setPendingRegen(false);
@@ -571,7 +573,7 @@ const AutomateRoutinePage = () => {
                   (d) => d.toUpperCase() !== entry.constraint.toUpperCase()
                 ),
               });
-              setTimeout(runGenerate, 0);
+              setPendingRegen(true);
             },
           });
         }
@@ -588,7 +590,7 @@ const AutomateRoutinePage = () => {
                   (f) => f.toUpperCase() !== entry.constraint.toUpperCase()
                 ),
               });
-              setTimeout(runGenerate, 0);
+              setPendingRegen(true);
             },
           });
         }
@@ -603,7 +605,7 @@ const AutomateRoutinePage = () => {
               patchConstraints({
                 avoidSlots: (constraints.avoidSlots || []).filter((s) => s !== entry.constraint),
               });
-              setTimeout(runGenerate, 0);
+              setPendingRegen(true);
             },
           });
         }
@@ -616,7 +618,7 @@ const AutomateRoutinePage = () => {
             label: 'Allow full sections',
             action: () => {
               patchConstraints({ excludeKnownFull: false });
-              setTimeout(runGenerate, 0);
+              setPendingRegen(true);
             },
           });
         }
@@ -624,7 +626,7 @@ const AutomateRoutinePage = () => {
     });
 
     return fixes;
-  }, [results?.exhausted, constraints, patchConstraints, runGenerate]);
+  }, [results?.exhausted, constraints, patchConstraints]);
 
   // ---------------------------------------------------------------- render
 
@@ -826,7 +828,7 @@ const AutomateRoutinePage = () => {
                   type="button"
                   onClick={() => {
                     patchConstraints({ avoidDays: [], avoidSlots: [], avoidFaculty: [], excludeKnownFull: false });
-                    setTimeout(runGenerate, 0);
+                    setPendingRegen(true);
                   }}
                   className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
                 >
@@ -848,7 +850,7 @@ const AutomateRoutinePage = () => {
                 type="button"
                 onClick={() => {
                   patchConstraints({ maxDays: 6, minDays: 1 });
-                  setTimeout(runGenerate, 0);
+                  setPendingRegen(true);
                 }}
                 className="mt-3 px-3 py-1.5 rounded-lg text-xs font-medium bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-100 transition-colors"
               >
