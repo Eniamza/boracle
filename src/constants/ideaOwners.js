@@ -41,6 +41,6 @@ export const ideaOwners = [
         featureTitle: "Automate Routine",
         githubLink: "https://github.com/MHThe1",
         description: "Mehedi's automate-routine proved that a semester of section-hunting could collapse into one search: name your courses, blacklist the days and slots you hate, and get back every conflict-free routine worth having. We read how it works rather than just what it looks like — the subtraction-only candidate filtering, the same-day overlap test that keeps back-to-back classes legal, the rank by fewest days on campus — and rebuilt that engine on Connect's structured schedule data so it runs entirely in the browser inside Oracle's own routine grid. The idea and the mechanics are his; the port and the trims are ours.",
-        originalProjectLink: "https://github.com/MHThe1/automate-routine-frontend" // Optional
+        originalProjectLink: "https://automate-routine.vercel.app/" // Optional
     },
 ];
