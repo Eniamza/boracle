@@ -10,7 +10,11 @@ const CATALOG_TTL_CURRENT = 60 * 60 * 1000;            // 1 hour — sections/sc
 const CATALOG_TTL_PAST = 30 * 24 * 60 * 60 * 1000;     // 30 days — backups are immutable
 const BACKUP_INDEX_CACHE_KEY = 'catalog_backup_index';
 
-const catalogCacheKey = (semester) => `catalog_${semester || 'CURRENT'}`;
+// Live and archived catalogs get separate keys. The live CDN file moves to the next
+// semester before globalInfo.semester does, so a copy cached as "current" can hold the
+// next semester's sections; it must never be read back as this semester's archive.
+const catalogCacheKey = (semester, isPast) =>
+  `catalog_${isPast ? 'past' : 'live'}_${semester || 'CURRENT'}`;
 
 // Seat counts are live data (Mercure `seatstatus`) and must never be served from
 // a cache. They are dropped before the current-semester catalog is stored or
@@ -109,7 +113,7 @@ export const fetchCourses = async (targetSemester, { onRevalidated } = {}) => {
   const normalizedTarget = normalizeSemester(targetSemester);
   const normalizedCurrent = normalizeSemester(globalInfo.semester);
   const isPastSemester = !!(normalizedTarget && normalizedCurrent && normalizedTarget !== normalizedCurrent);
-  const cacheKey = catalogCacheKey(isPastSemester ? normalizedTarget : normalizedCurrent);
+  const cacheKey = catalogCacheKey(isPastSemester ? normalizedTarget : normalizedCurrent, isPastSemester);
 
   const download = () => dedupe(cacheKey, async () => {
     if (isPastSemester) {
@@ -135,7 +139,7 @@ export const fetchCourses = async (targetSemester, { onRevalidated } = {}) => {
       await readJson(CURRENT_COURSES_URL, 'Failed to fetch current courses')
     ));
     // Note the key: a failed-over past semester must not be cached as past data
-    await setCache(catalogCacheKey(normalizedCurrent), sections, CATALOG_TTL_CURRENT);
+    await setCache(catalogCacheKey(normalizedCurrent, false), sections, CATALOG_TTL_CURRENT);
     return sections;
   });
 
