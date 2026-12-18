@@ -30,6 +30,32 @@ import {
 } from "@/components/ui/tooltip";
 import { Skeleton } from '@/components/ui/skeleton';
 
+const SEASON_ORDER = { SPRING: 1, SUMMER: 2, FALL: 3 };
+
+/** Sortable number for "FALL2026"-style semesters; unrecognised ones sort oldest. */
+const semesterRank = (semester) => {
+  const match = /^(SPRING|SUMMER|FALL)(\d{4})$/.exec(semester);
+  return match ? Number(match[2]) * 10 + SEASON_ORDER[match[1]] : 0;
+};
+
+/**
+ * Groups routines into [semester, routines] pairs: current semester first, then newest
+ * to oldest. Empty semesters have no group, so the first one is the current semester
+ * or, when nothing is saved for it yet, the latest semester that has routines.
+ */
+const groupBySemester = (list) => {
+  const groups = {};
+  list.forEach((routine) => {
+    const key = routine.semester || 'Unknown';
+    (groups[key] ||= []).push(routine);
+  });
+  return Object.entries(groups).sort(([a], [b]) => {
+    if (a === globalInfo.semester) return -1;
+    if (b === globalInfo.semester) return 1;
+    return semesterRank(b) - semesterRank(a);
+  });
+};
+
 /**
  * Wrapper that renders children in a mobile bottom-sheet or desktop centered modal.
  * Always rendered — uses isOpen to animate in/out.
@@ -464,16 +490,17 @@ const SavedRoutinesPage = () => {
   const [sharingRoutineType, setSharingRoutineType] = useState('routine');
   const { getFacultyDetails } = useFaculty();
 
-  // Collapse state for semester groups — past semesters default to collapsed
+  // Collapse choices the user has made. Untouched groups fall back to the default:
+  // only the first one is open (see groupBySemester for the order).
   const [collapsedSemesters, setCollapsedSemesters] = useState({});
   const [collapsedMergedSemesters, setCollapsedMergedSemesters] = useState({});
 
-  const isSemesterCollapsed = (semester, state) => {
+  const isSemesterCollapsed = (semester, state, groups) => {
     if (semester in state) return state[semester];
-    return semester !== globalInfo.semester;
+    return semester !== groups[0]?.[0];
   };
-  const toggleSemester = (key) => setCollapsedSemesters(prev => ({ ...prev, [key]: !isSemesterCollapsed(key, prev) }));
-  const toggleMergedSemester = (key) => setCollapsedMergedSemesters(prev => ({ ...prev, [key]: !isSemesterCollapsed(key, prev) }));
+  const toggleSemester = (key) => setCollapsedSemesters(prev => ({ ...prev, [key]: !isSemesterCollapsed(key, prev, groupedRoutines) }));
+  const toggleMergedSemester = (key) => setCollapsedMergedSemesters(prev => ({ ...prev, [key]: !isSemesterCollapsed(key, prev, groupedMergedRoutines) }));
 
   // Editing state
   const [editingRoutineId, setEditingRoutineId] = useState(null);
@@ -519,36 +546,8 @@ const SavedRoutinesPage = () => {
     .map((routine, idx) => ({ ...routine, routineNumber: idx + 1 }))
     .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
 
-  // Group routines by semester, current semester first, then reverse-chronological
-  const groupedRoutines = useMemo(() => {
-    const groups = {};
-    routines.forEach(r => {
-      const key = r.semester || 'Unknown';
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(r);
-    });
-    const currentSemester = globalInfo.semester;
-    return Object.entries(groups).sort(([a], [b]) => {
-      if (a === currentSemester) return -1;
-      if (b === currentSemester) return 1;
-      return b.localeCompare(a);
-    });
-  }, [routines]);
-
-  const groupedMergedRoutines = useMemo(() => {
-    const groups = {};
-    mergedRoutines.forEach(r => {
-      const key = r.semester || 'Unknown';
-      if (!groups[key]) groups[key] = [];
-      groups[key].push(r);
-    });
-    const currentSemester = globalInfo.semester;
-    return Object.entries(groups).sort(([a], [b]) => {
-      if (a === currentSemester) return -1;
-      if (b === currentSemester) return 1;
-      return b.localeCompare(a);
-    });
-  }, [mergedRoutines]);
+  const groupedRoutines = useMemo(() => groupBySemester(routines), [routines]);
+  const groupedMergedRoutines = useMemo(() => groupBySemester(mergedRoutines), [mergedRoutines]);
 
   // Fetch saved routines (painted from IDB first, then revalidated)
   const fetchRoutines = async () => {
@@ -1103,7 +1102,7 @@ const SavedRoutinesPage = () => {
         <div className="space-y-6">
           {groupedRoutines.map(([semester, semesterRoutines]) => {
             const isCurrent = semester === globalInfo.semester;
-            const isCollapsed = isSemesterCollapsed(semester, collapsedSemesters);
+            const isCollapsed = isSemesterCollapsed(semester, collapsedSemesters, groupedRoutines);
             return (
               <div key={semester}>
                 {/* Semester divider header */}
@@ -1356,7 +1355,7 @@ const SavedRoutinesPage = () => {
           <div className="space-y-6">
             {groupedMergedRoutines.map(([semester, semesterRoutines]) => {
               const isCurrent = semester === globalInfo.semester;
-              const isCollapsed = isSemesterCollapsed(semester, collapsedMergedSemesters);
+              const isCollapsed = isSemesterCollapsed(semester, collapsedMergedSemesters, groupedMergedRoutines);
               return (
                 <div key={semester}>
                   {/* Semester divider header */}
