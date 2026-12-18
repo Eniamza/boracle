@@ -878,7 +878,8 @@ const AutomateRoutinePage = () => {
                     <span className="text-gray-500 dark:text-gray-400"> · far more matches than we can show</span>
                   )}
                 </p>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400 mr-0.5">Sort by:</span>
                   {SORT_LABELS.map((option) => (
                     <button
                       key={option.key}
