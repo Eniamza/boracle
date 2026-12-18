@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Loader2, Search, Sparkles, Wand2 } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { AlertTriangle, CirclePlay, Loader2, Search, Sparkles, Wand2 } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { toast } from 'sonner';
 import RoutineView from '@/components/routine/RoutineView';
@@ -15,6 +16,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { useLocalStorage } from '@/hooks/use-local-storage';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { useTutorial } from '@/hooks/use-tutorial';
+import { TUTORIALS } from '@/constants/tutorials';
 import { useLiveSeats } from '@/hooks/use-live-seats';
 import { fetchBackupIndex, fetchCourses, normalizeSemester } from '@/lib/api/courseFetcher';
 import { generateRoutines } from '@/lib/automate-routine/generate';
@@ -22,6 +25,9 @@ import { compareSections, facultyCodes, seatInfo } from '@/lib/automate-routine/
 import { getRoutineTimings } from '@/constants/routineTimings';
 import globalInfo from '@/constants/globalInfo';
 import { useFaculty } from '@/app/contexts/FacultyContext';
+
+// Loaded on demand: most visits never show it.
+const AutomateRoutineTutorial = dynamic(() => import('@/components/tutorials/AutomateRoutineTutorial'), { ssr: false });
 
 const MAX_TARGETS = 6;
 const RESULT_PAGE = 40;
@@ -87,6 +93,15 @@ const AutomateRoutinePage = () => {
   const { data: session } = useSession();
   const { getFacultyDetails } = useFaculty();
   const isMobile = useIsMobile();
+
+  // Opens by itself on the first visit only; "How it works" replays it.
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+  const { isNew: isFirstVisit, log: logTutorial } = useTutorial(TUTORIALS.automateRoutine);
+  useEffect(() => {
+    if (!isFirstVisit) return;
+    setTutorialOpen(true);
+    logTutorial();
+  }, [isFirstVisit, logTutorial]);
 
   const [courses, setCourses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -706,6 +721,14 @@ const AutomateRoutinePage = () => {
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
           Pick your courses, set the rules, and get conflict-free routines ranked by days on campus.
         </p>
+        <button
+          type="button"
+          onClick={() => setTutorialOpen(true)}
+          className="mt-1 -ml-2 h-9 px-2 rounded-lg inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors"
+        >
+          <CirclePlay className="w-4 h-4" />
+          How it works
+        </button>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-2">
@@ -1050,6 +1073,15 @@ const AutomateRoutinePage = () => {
           generating={generating}
           hasRun={hasRun}
           disabledReason={loading ? 'Loading the course catalog…' : disabledReason}
+        />
+      )}
+
+      {tutorialOpen && (
+        <AutomateRoutineTutorial
+          onClose={(outcome) => {
+            setTutorialOpen(false);
+            logTutorial({ outcome });
+          }}
         />
       )}
 

@@ -582,3 +582,76 @@
 .vanilla .faculty-dropdown-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--foreground);
 }
+
+/* Neon outline for highlighting a new feature: a steady blue glow with two bright
+ * flares travelling round the edge. Fills its positioned parent. */
+@property --glow-angle {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+@keyframes glow-travel {
+  to { --glow-angle: 360deg; }
+}
+
+@keyframes glow-breathe {
+  50% { opacity: 0.65; }
+}
+
+.glow-ring {
+  --glow-core: #2563eb;
+  position: absolute;
+  inset: 0;
+  border-radius: 0.5rem;
+  pointer-events: none;
+  border: 2px solid var(--glow-core);
+  background: linear-gradient(135deg, rgb(59 130 246 / 0.22), rgb(59 130 246 / 0.04));
+  animation: glow-travel 3.5s linear infinite;
+}
+
+.dark .glow-ring {
+  --glow-core: #dbeafe;
+}
+
+/* Soft halo */
+.glow-ring::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  box-shadow: 0 0 5px 1px #3b82f6, 0 0 14px 3px rgb(37 99 235 / 0.75), inset 0 0 8px 1px rgb(59 130 246 / 0.6);
+  animation: glow-breathe 2.4s ease-in-out infinite;
+}
+
+/* Flares, masked to the edge */
+.glow-ring::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  padding: 5px;
+  border-radius: 0.75rem;
+  background: conic-gradient(from var(--glow-angle),
+      transparent 0 8%, #22d3ee 13%, #ffffff 15%, #22d3ee 17%, transparent 24% 58%,
+      #22d3ee 63%, #ffffff 65%, #22d3ee 67%, transparent 74%);
+  filter: blur(1.5px) drop-shadow(0 0 5px #22d3ee);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+/* Click ripple in the animated tutorials */
+@keyframes tutorial-click {
+  from { transform: scale(0.3); opacity: 1; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+
+.tutorial-click {
+  animation: tutorial-click 450ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-ring,
+  .glow-ring::before,
+  .tutorial-click {
+    animation: none;
+  }
+}
