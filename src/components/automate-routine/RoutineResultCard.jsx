@@ -80,13 +80,8 @@ const RoutineResultCard = React.memo(({
         )}
       </div>
 
-      {/* Same grid at every breakpoint (forceDesktop is how RoutinePeek/RoutineView ask
-          for this). On a phone the table is wider than the screen, so it pans instead of
-          crushing seven day columns into 340px. */}
-      <div className="mt-3 rounded-lg border border-gray-200 dark:border-gray-700 overflow-x-auto">
-        <div className="min-w-[560px]">
-          <RoutineTableGrid selectedCourses={courses} compact showRemoveButtons={false} forceDesktop showDailySpan />
-        </div>
+      <div className="mt-3 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <RoutineTableGrid selectedCourses={courses} compact showRemoveButtons={false} forceDesktop showDailySpan />
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">

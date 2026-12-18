@@ -934,7 +934,7 @@ const AutomateRoutinePage = () => {
           onSave={() => saveRoutine(preview.routine, preview.routine.signature)}
           isSaving={savingKey === preview.routine.signature}
           showExportButton
-          forceDesktopGrid
+          fitWeek
           showDailySpan
         />
       )}

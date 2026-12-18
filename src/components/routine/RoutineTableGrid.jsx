@@ -1,6 +1,6 @@
 'use client';
 import React, { useState, useRef, useMemo } from 'react';
-import { X } from 'lucide-react';
+import { X, User } from 'lucide-react';
 import CourseHoverTooltip from '@/components/ui/CourseHoverTooltip';
 import { getRoutineTimings, REGULAR_TIMINGS } from '@/constants/routineTimings';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -13,6 +13,13 @@ const TRASH_CURSOR = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2
 // How long a course has to be hovered before it turns into a remove target
 const HOVER_REMOVE_DELAY = 200;
 
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+// Relative column widths for the compact grid, which always fits its container.
+// Days without classes give up width to the days that have them.
+const COMPACT_TIME_WEIGHT = 1;
+const COMPACT_EMPTY_DAY_WEIGHT = 0.65;
+
 const RoutineTableGrid = ({
   selectedCourses = [],
   onRemoveCourse = null,
@@ -21,7 +28,10 @@ const RoutineTableGrid = ({
   className = "",
   forceDesktop = false,
   mobileAction,
+  // Fits any width without scrolling: sizes follow the grid's own container, not the viewport.
   compact = false,
+  // Room numbers are dropped in compact grids unless asked for.
+  showRooms = !compact,
   hoverRemove = false,
   previewCourses = [],
   showDailySpan = false,
@@ -72,12 +82,27 @@ const RoutineTableGrid = ({
 
   const timeSlots = getRoutineTimings();
 
-  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const days = DAYS;
 
   const dailySpans = useMemo(
     () => (showDailySpan ? computeDailySpans(selectedCourses) : {}),
     [showDailySpan, selectedCourses]
   );
+
+  const compactColumns = useMemo(() => {
+    if (!compact) return null;
+    const busy = new Set();
+    gridCourses.forEach((course) => {
+      [...(course.sectionSchedule?.classSchedules || []), ...(course.labSchedules || [])]
+        .forEach((schedule) => busy.add(schedule.day));
+    });
+    const weights = [
+      COMPACT_TIME_WEIGHT,
+      ...DAYS.map((day) => (busy.has(day.toUpperCase()) ? 1 : COMPACT_EMPTY_DAY_WEIGHT)),
+    ];
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    return weights.map((weight) => `${(weight / total) * 100}%`);
+  }, [compact, gridCourses]);
 
   // Parse time to minutes for comparison
   const timeToMinutes = (timeStr) => {
@@ -163,14 +188,20 @@ const RoutineTableGrid = ({
   // scales independently of the accent — see the .routine-cells block in globals.css.
   return (
     <div className={`routine-cells w-full ${className}`}>
-      <div ref={routineRef} className={`bg-gray-50 dark:bg-gray-900 ${compact ? 'p-2' : 'p-4'}`}>
-        <table className={`w-full border-collapse ${compact ? '' : 'border border-gray-300 dark:border-gray-700'}`}>
+      <div ref={routineRef} className={`bg-gray-50 dark:bg-gray-900 ${compact ? 'p-1 sm:p-2' : 'p-4'}`}>
+        <div className={compact ? '@container' : undefined}>
+        <table className={`w-full border-collapse ${compact ? 'table-fixed' : 'border border-gray-300 dark:border-gray-700'}`}>
+          {compactColumns && (
+            <colgroup>
+              {compactColumns.map((width, i) => <col key={i} style={{ width }} />)}
+            </colgroup>
+          )}
           <thead>
             {showDailySpan && (
               <tr className="border-b border-gray-200 dark:border-gray-700/80 bg-[#6F3E1B]/5 dark:bg-[#D48B55]/10 text-[#6F3E1B] dark:text-[#D48B55]">
                 <th
                   className={`border-r border-gray-300 dark:border-gray-700 ${
-                    compact ? 'py-1.5 px-2 text-[11px] w-32' : 'py-2 px-4 text-xs w-44'
+                    compact ? 'py-1' : 'py-2 px-4 text-xs w-44'
                   }`}
                   aria-label="Daily Span"
                 />
@@ -180,11 +211,11 @@ const RoutineTableGrid = ({
                     <th
                       key={day}
                       className={`text-center font-semibold border-r border-gray-300 dark:border-gray-700 last:border-r-0 ${
-                        compact ? 'py-1.5 px-2 text-[11px]' : 'py-2 px-3 text-xs'
+                        compact ? 'py-1 px-0.5 text-[9px] @md:text-[10px] @2xl:text-[11px] leading-tight' : 'py-2 px-3 text-xs'
                       }`}
                     >
                       {span > 0 ? (
-                        <span className="inline-block px-1.5 py-0.5 rounded bg-[#6F3E1B]/10 dark:bg-[#D48B55]/15 tabular-nums">
+                        <span className={`inline-block py-0.5 rounded bg-[#6F3E1B]/10 dark:bg-[#D48B55]/15 tabular-nums ${compact ? 'px-0.5 @2xl:px-1.5' : 'px-1.5'}`}>
                           {formatMinutes(span)}
                         </span>
                       ) : (
@@ -196,10 +227,15 @@ const RoutineTableGrid = ({
               </tr>
             )}
             <tr className="border-b border-gray-300 dark:border-gray-700">
-              <th className={`text-left font-medium text-gray-600 dark:text-gray-400 border-r border-gray-300 dark:border-gray-700 ${compact ? 'py-1.5 px-2 text-xs w-32' : 'py-4 px-4 text-base w-44'}`}>Time/Day</th>
+              <th className={`text-left font-medium text-gray-600 dark:text-gray-400 border-r border-gray-300 dark:border-gray-700 ${compact ? 'py-1.5 px-0.5 @2xl:px-2 text-[9px] @md:text-[11px] @2xl:text-xs' : 'py-4 px-4 text-base w-44'}`}>{compact ? 'Time' : 'Time/Day'}</th>
               {days.map(day => (
-                <th key={day} className={`text-center font-medium text-gray-600 dark:text-gray-400 border-r border-gray-300 dark:border-gray-700 last:border-r-0 ${compact ? 'py-1.5 px-2 text-xs' : 'py-4 px-3 text-base'}`}>
-                  {day}
+                <th key={day} className={`text-center font-medium text-gray-600 dark:text-gray-400 border-r border-gray-300 dark:border-gray-700 last:border-r-0 ${compact ? 'py-1.5 px-0 @md:px-0.5 text-[9px] tracking-tighter @md:tracking-normal @md:text-[11px] @2xl:text-xs' : 'py-4 px-3 text-base'}`}>
+                  {compact ? (
+                    <>
+                      <span className="@3xl:hidden">{day.slice(0, 3)}</span>
+                      <span className="hidden @3xl:inline">{day}</span>
+                    </>
+                  ) : day}
                 </th>
               ))}
             </tr>
@@ -209,15 +245,22 @@ const RoutineTableGrid = ({
               const matchSlot = REGULAR_TIMINGS[index];
               return (
                 <tr key={timeSlot} className={`border-b border-gray-300 dark:border-gray-700 ${compact ? 'last:border-b-0' : ''}`}>
-                  <td className={`font-medium text-gray-600 dark:text-gray-400 whitespace-nowrap border-r border-gray-300 dark:border-gray-700 ${compact ? 'py-1.5 px-2 text-[11px]' : 'py-4 px-4 text-base'}`}>
-                    {timeSlot}
+                  <td className={`font-medium text-gray-600 dark:text-gray-400 whitespace-nowrap border-r border-gray-300 dark:border-gray-700 ${compact ? 'py-1.5 px-0.5 @2xl:px-2 text-[9px] @md:text-[10px] @2xl:text-[11px] leading-tight tabular-nums' : 'py-4 px-4 text-base'}`}>
+                    {compact ? timeSlot.split('-').map((time) => {
+                      const [clock, period] = time.trim().split(' ');
+                      return (
+                        <div key={time}>
+                          {clock}<span className="hidden @md:inline"> {period}</span>
+                        </div>
+                      );
+                    }) : timeSlot}
                   </td>
                   {days.map(day => {
                     const courses = getCoursesForSlot(day, matchSlot);
                     const conflict = hasConflict(day, matchSlot);
 
                     return (
-                      <td key={`${day}-${timeSlot}`} className={`border-r border-gray-300 dark:border-gray-700 last:border-r-0 relative ${compact ? 'p-1' : 'p-2'}`}>
+                      <td key={`${day}-${timeSlot}`} className={`border-r border-gray-300 dark:border-gray-700 last:border-r-0 relative ${compact ? 'p-px @md:p-0.5 @2xl:p-1' : 'p-2'}`}>
                         {courses.length > 0 && (
                           <div className={`${compact ? 'min-h-[38px]' : 'min-h-[80px]'} ${conflict ? 'space-y-1' : ''}`}>
                             {courses.map(course => {
@@ -242,7 +285,7 @@ const RoutineTableGrid = ({
                                     cancelHoverRemove();
                                     onRemoveCourse(course);
                                   } : undefined}
-                                  className={`${compact ? 'p-1.5' : 'p-2.5'} rounded-r-lg rounded-l-[4px] ${canHoverRemove ? '' : 'transition-all duration-200'} ${isPreview
+                                  className={`${compact ? 'p-0.5 @md:p-1 @2xl:p-1.5' : 'p-2.5'} rounded-r-lg rounded-l-[4px] ${canHoverRemove ? '' : 'transition-all duration-200'} ${isPreview
                                     ? conflict
                                       ? 'bg-red-50/70 dark:bg-red-900/25 border-l-4 border-dashed border-red-500 text-red-900 dark:text-red-100 ring-1 ring-red-400/60 opacity-90'
                                       : 'bg-emerald-50/80 dark:bg-emerald-900/30 border-l-4 border-dashed border-emerald-500 text-emerald-900 dark:text-emerald-100 ring-1 ring-emerald-400/50 opacity-90'
@@ -277,19 +320,26 @@ const RoutineTableGrid = ({
                                     setHoveredCourseTitle(null);
                                   }}
                                 >
-                                  <div className={`font-bold tracking-tight leading-tight flex items-center ${compact ? 'text-xs gap-1' : 'text-sm gap-1.5'}`}>
-                                    {course.courseCode}{isLab && 'L'}
-                                    <span className={`uppercase font-black rounded-sm bg-black/10 dark:bg-white/20 text-gray-900 dark:text-gray-100 shadow-sm ${compact ? 'text-[10px] px-1' : 'text-xs px-1.5 py-0.5'}`}>{course.sectionName}</span>
+                                  <div className={`font-bold tracking-tight leading-tight flex items-center ${compact ? 'flex-wrap text-[9px] @md:text-[10px] @2xl:text-xs gap-x-1 gap-y-0.5' : 'text-sm gap-1.5'}`}>
+                                    {compact ? (
+                                      // <wbr> lets "CSE490BL" break after the letters when the column is too narrow
+                                      <span className="min-w-0">
+                                        {course.courseCode.match(/^[A-Za-z]*/)[0]}<wbr />{course.courseCode.replace(/^[A-Za-z]*/, '')}{isLab && 'L'}
+                                      </span>
+                                    ) : (
+                                      <>{course.courseCode}{isLab && 'L'}</>
+                                    )}
+                                    <span className={`uppercase font-black rounded-sm bg-black/10 dark:bg-white/20 text-gray-900 dark:text-gray-100 shadow-sm ${compact ? 'max-w-full truncate text-[8px] @md:text-[9px] @2xl:text-[10px] px-0.5 @2xl:px-1' : 'text-xs px-1.5 py-0.5'}`}>{course.sectionName}</span>
                                   </div>
 
-                                  {!compact && (
-                                  <div className="text-xs font-bold mt-1.5 flex flex-col gap-0.5">
+                                  {showRooms && (
+                                  <div className={`font-bold flex flex-col gap-0.5 ${compact ? 'mt-0.5 text-[8px] @md:text-[10px] break-words' : 'text-xs mt-1.5'}`}>
                                     <div className="flex items-start gap-1">
-                                      <svg className="w-3 h-3 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                      <svg className={`w-3 h-3 shrink-0 mt-0.5 ${compact ? 'hidden @2xl:block' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                                       </svg>
-                                      <div className="flex flex-col">
+                                      <div className="flex flex-col min-w-0">
                                         {(isLab ? course.labRoomName || course.labRoomNumber || 'TBA' : course.roomName || course.roomNumber || 'TBA').split(';').map((part, i) => (
                                           <div key={i} className="leading-tight">{part.trim()}</div>
                                         ))}
@@ -298,8 +348,15 @@ const RoutineTableGrid = ({
                                   </div>
                                   )}
 
-                                  {course.faculties && (
-                                    <div className={`opacity-70 mt-0.5 flex items-center gap-1 font-medium ${compact ? 'text-[10px]' : 'text-[11px]'}`}>
+                                  {compact && course.faculties && (
+                                    <div className="opacity-70 mt-0.5 hidden @md:flex items-center gap-1 font-medium leading-tight text-[9px] @2xl:text-[10px]">
+                                      <User className="w-3 h-3 shrink-0 hidden @2xl:block" />
+                                      <span className="truncate">{course.faculties}</span>
+                                    </div>
+                                  )}
+
+                                  {!compact && course.faculties && (
+                                    <div className="opacity-70 mt-0.5 flex items-center gap-1 font-medium text-[11px]">
                                       <svg className="w-3 h-3 opacity-70 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                       </svg>
@@ -332,6 +389,7 @@ const RoutineTableGrid = ({
 
           </tbody>
         </table>
+        </div>
 
         {/* Single global tooltip */}
         <CourseHoverTooltip course={hoveredCourse} position={tooltipPosition} courseTitle={hoveredCourseTitle} />

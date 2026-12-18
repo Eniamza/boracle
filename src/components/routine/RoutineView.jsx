@@ -5,6 +5,21 @@ import RoutineTableGrid from '@/components/routine/RoutineTableGrid';
 import { exportRoutineToPNG } from '@/components/routine/ExportRoutinePNG';
 import { useIsMobile } from '@/hooks/use-mobile';
 
+// Below this the full-size week table can be wider than the modal.
+const FULL_GRID_MIN_WIDTH = 1200;
+
+const useIsNarrow = () => {
+    const [isNarrow, setIsNarrow] = useState(false);
+    useEffect(() => {
+        const query = window.matchMedia(`(max-width: ${FULL_GRID_MIN_WIDTH - 1}px)`);
+        const update = () => setIsNarrow(query.matches);
+        update();
+        query.addEventListener('change', update);
+        return () => query.removeEventListener('change', update);
+    }, []);
+    return isNarrow;
+};
+
 const RoutineView = ({
     title = "Routine",
     courses = [],
@@ -18,14 +33,16 @@ const RoutineView = ({
     isOpen = true, // When false, animate out then call onClose
     isOwner = false,
     mobileAction,
-    // Opt-in: render the week table inside the phone bottom sheet instead of the
-    // day-card mobile view. Off by default so existing consumers are unaffected.
-    forceDesktopGrid = false,
+    // Opt-in: always show the week table (not the day-card mobile view), using the
+    // compact grid on narrower screens so it never scrolls sideways. Off by default
+    // so existing consumers are unaffected.
+    fitWeek = false,
     routineRefProp, // Allow parent to access ref
     showExportButton = true,
     onEdit,
     showDailySpan = false,
 }) => {
+    const isNarrow = useIsNarrow();
     const internalRoutineRef = useRef(null);
     // Use prop ref if available, otherwise internal
     const routineRef = routineRefProp || internalRoutineRef;
@@ -203,6 +220,8 @@ const RoutineView = ({
                     onRemoveCourse={onRemoveCourse}
                     className="h-full"
                     mobileAction={mobileAction}
+                    compact={fitWeek && isNarrow}
+                    showRooms
                     showDailySpan={showDailySpan}
                 />
             </div>
@@ -278,17 +297,17 @@ const RoutineView = ({
 
                 {/* Grid — scrollable */}
                 <div className="flex-1 overflow-auto px-3 pt-3 pb-4 min-w-0" ref={routineRef}>
-                    {forceDesktopGrid ? (
-                        <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-x-auto">
-                            <div className="min-w-[560px]">
-                                <RoutineTableGrid
-                                    selectedCourses={courses}
-                                    showRemoveButtons={showRemoveButtons}
-                                    onRemoveCourse={onRemoveCourse}
-                                    forceDesktop
-                                    showDailySpan={showDailySpan}
-                                />
-                            </div>
+                    {fitWeek ? (
+                        <div className="rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+                            <RoutineTableGrid
+                                selectedCourses={courses}
+                                showRemoveButtons={showRemoveButtons}
+                                onRemoveCourse={onRemoveCourse}
+                                forceDesktop
+                                compact
+                                showRooms
+                                showDailySpan={showDailySpan}
+                            />
                         </div>
                     ) : (
                         <RoutineTableGrid
