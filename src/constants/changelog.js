@@ -1,5 +1,34 @@
 export const changelog = [
     {
+        version: "1.29.0",
+        date: "2026-12-18",
+        changes: {
+            new: [
+                "Automate Routine: Pick your courses, set the days, times and faculty to avoid, and get conflict-free routines ranked for you. Inspired by Mehedi Hasan Tanvir's automate-routine",
+                "Automate Routine shows live seats, marks full sections red and can hide routines that include them",
+                "Automate Routine on phones has its own week view and tap-friendly pickers",
+                "Chicken Coop: Find free labs by day and time",
+                "Vanilla Proyas theme, with a new theme switcher",
+                "Quick preview of routines on hover in PrePreReg",
+                "More stats on the homepage"
+            ],
+            improved: [
+                "Updated to the Spring 2027 semester",
+                "Saved routines are grouped into collapsible semesters, opening the latest one that has routines",
+                "Routine shortcuts always open on the current day",
+                "Gradesheet Analyzer has a new mobile layout and remembers your data on your device",
+                "Faster loading for routines, course materials and the course catalog",
+                "Added a cleanup button for course swaps"
+            ],
+            fixed: [
+                "Saved routines from past semesters no longer show up empty after a semester change",
+                "The past semester list now updates without waiting for the cache to expire",
+                "Fixed an infinite refresh loop in PrePreReg",
+                "Fixed GPA rounding and input limits in the graduation planner"
+            ]
+        }
+    },
+    {
         version: "1.28.0",
         date: "2026-06-02",
         changes: {
