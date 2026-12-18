@@ -54,6 +54,26 @@ const SORT_LABELS = [
   { key: 'seats', label: 'Most seats left' },
 ];
 
+/**
+ * Applies a course's section and faculty picks to its catalog rows. Picks that the
+ * catalog no longer has (another semester's section ids, a section that was dropped,
+ * a faculty who no longer teaches it) are ignored, the same way the dropdowns hide
+ * them, so they can't silently empty the course.
+ */
+const narrowItem = (item, base) => {
+  const knownIds = new Set(base.map((row) => row.sectionId));
+  const sectionPins = (item.sections || []).filter((id) => knownIds.has(id));
+  const pinned = sectionPins.length ? base.filter((row) => sectionPins.includes(row.sectionId)) : base;
+
+  const knownFaculty = new Set(base.flatMap(facultyCodes));
+  const facultyPins = (item.faculties || []).filter((f) => knownFaculty.has(f));
+  const byFaculty = facultyPins.length
+    ? pinned.filter((row) => facultyCodes(row).some((f) => facultyPins.includes(f)))
+    : pinned;
+
+  return { pinned, facultyPins, byFaculty };
+};
+
 const AutomateRoutinePage = () => {
   const { data: session } = useSession();
   const { getFacultyDetails } = useFaculty();
@@ -172,13 +192,7 @@ const AutomateRoutinePage = () => {
   const pools = useMemo(
     () =>
       items.map((item) => {
-        const base = rowsByCode.get(item.courseCode) || [];
-        const pinned = item.sections?.length
-          ? base.filter((row) => item.sections.includes(row.sectionId))
-          : base;
-        const byFaculty = item.faculties?.length
-          ? pinned.filter((row) => facultyCodes(row).some((f) => item.faculties.includes(f)))
-          : pinned;
+        const { byFaculty } = narrowItem(item, rowsByCode.get(item.courseCode) || []);
         return { courseCode: item.courseCode, sections: byFaculty };
       }),
     [items, rowsByCode]
@@ -322,16 +336,26 @@ const AutomateRoutinePage = () => {
   );
 
   const seedFromPreprereg = useCallback(() => {
+    // PrePreReg may hold another semester's picks: keep only courses and sections this
+    // catalog has, so a stale pin can't leave a course with nothing to schedule.
     const grouped = new Map();
+    const skipped = new Set();
     selectedCourses.forEach((row) => {
+      const base = rowsByCode.get(row.courseCode);
+      if (!base) {
+        skipped.add(row.courseCode);
+        return;
+      }
       if (!grouped.has(row.courseCode)) grouped.set(row.courseCode, []);
-      grouped.get(row.courseCode).push(row.sectionId);
+      if (base.some((r) => r.sectionId === row.sectionId)) grouped.get(row.courseCode).push(row.sectionId);
     });
+    const loaded = [...grouped.entries()].slice(0, MAX_TARGETS);
     patchInputs({
-      items: [...grouped.entries()].map(([courseCode, sections]) => ({ courseCode, sections, faculties: [] })),
+      items: loaded.map(([courseCode, sections]) => ({ courseCode, sections, faculties: [] })),
     });
-    toast.success(`Loaded ${grouped.size} course${grouped.size === 1 ? '' : 's'} from PrePreReg`);
-  }, [selectedCourses, patchInputs]);
+    toast.success(`Loaded ${loaded.length} course${loaded.length === 1 ? '' : 's'} from PrePreReg`);
+    if (skipped.size) toast.info(`Not in this semester's catalog: ${[...skipped].join(', ')}`);
+  }, [selectedCourses, rowsByCode, patchInputs]);
 
   const runGenerate = useCallback(() => {
     if (!pools.length) {
@@ -510,72 +534,21 @@ const AutomateRoutinePage = () => {
     return [...prefix.sort(sortCode), ...partial.sort(sortCode), ...byTitle.sort(sortCode)].slice(0, 12);
   }, [searchTerm, courseList]);
 
+  // Shown on a course card when its own section/faculty picks leave it empty. Avoid
+  // days/slots/faculty and full sections are reported by the results panel instead,
+  // since only the search knows which of them emptied a course.
   const getCourseConflictMessage = useCallback(
     (item) => {
       const base = rowsByCode.get(item.courseCode) || [];
-      if (!base.length) return 'This course has no sections in the catalog.';
+      if (!base.length) return 'This course has no sections in this semester\'s catalog — remove it.';
 
-      const pinned = item.sections?.length
-        ? base.filter((row) => item.sections.includes(row.sectionId))
-        : base;
-
-      if (item.faculties?.length) {
-        const matchingFaculty = pinned.filter((row) =>
-          facultyCodes(row).some((f) => item.faculties.includes(f))
-        );
-        if (!matchingFaculty.length) {
-          return `None of the selected sections match faculty ${item.faculties.join(', ')} — select matching sections or clear the faculty filter.`;
-        }
+      const { facultyPins, byFaculty } = narrowItem(item, base);
+      if (!byFaculty.length && facultyPins.length) {
+        return `None of the picked sections are taught by ${facultyPins.join(', ')} — pick one of their sections or clear the faculty choice.`;
       }
-
-      const byFaculty = item.faculties?.length
-        ? pinned.filter((row) => facultyCodes(row).some((f) => item.faculties.includes(f)))
-        : pinned;
-
-      if (activeConstraints.avoidFaculty?.length) {
-        const withAvoidFaculty = byFaculty.filter(
-          (r) => !facultyCodes(r).some((f) => activeConstraints.avoidFaculty.includes(f))
-        );
-        if (!withAvoidFaculty.length) {
-          const hit = [...new Set(byFaculty.flatMap(facultyCodes).filter((f) => activeConstraints.avoidFaculty.includes(f)))];
-          return `Every section is taught by an avoided faculty (${hit.join(', ')}) — remove them from Avoid Faculty.`;
-        }
-      }
-
-      if (activeConstraints.avoidDays?.length) {
-        const withAvoidDays = byFaculty.filter((r) => {
-          const days = (r.sectionSchedule?.classSchedules || []).map((s) => s.day).concat(
-            (r.labSchedules || []).map((s) => s.day)
-          );
-          return !days.some((d) => activeConstraints.avoidDays.includes(d));
-        });
-        if (!withAvoidDays.length) {
-          const daysHit = [...new Set(byFaculty.flatMap((r) =>
-            (r.sectionSchedule?.classSchedules || []).map((s) => s.day).concat(
-              (r.labSchedules || []).map((s) => s.day)
-            )
-          ).filter((d) => activeConstraints.avoidDays.includes(d)))];
-          return `Every section meets on an avoided day (${daysHit.join(', ')}) — uncheck ${daysHit.join(', ')} in Avoid Days.`;
-        }
-      }
-
-      if (activeConstraints.avoidSlots?.length) {
-        return 'Every section falls in an avoided time slot — uncheck conflicting slots in Avoid Time Slots.';
-      }
-
-      if (activeConstraints.excludeKnownFull) {
-        const withSeats = byFaculty.filter((r) => {
-          const s = seatInfo(r);
-          return s.seatsLeft === null || s.seatsLeft > 0;
-        });
-        if (!withSeats.length) {
-          return 'All remaining sections are full — toggle off "Skip sections that are full".';
-        }
-      }
-
-      return 'No sections left to schedule — try widening section or constraint choices.';
+      return null;
     },
-    [rowsByCode, activeConstraints]
+    [rowsByCode]
   );
 
   const specificFixes = useMemo(() => {
@@ -658,7 +631,7 @@ const AutomateRoutinePage = () => {
   const disabledReason = !pools.length
     ? 'Add at least one course to generate routines.'
     : pools.some((pool) => !pool.sections.length)
-      ? 'One of your courses has no sections left — widen the constraints or unpin sections.'
+      ? 'One of your courses has no sections left — change its section or faculty picks.'
       : null;
 
   return (
