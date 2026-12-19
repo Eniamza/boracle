@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import SignInPrompt from '@/components/shared/SignInPrompt';
 import { fetchBackupIndex, normalizeSemester } from '@/lib/api/courseFetcher';
 import globalInfo from '@/constants/globalInfo';
+import { MAX_CREDITS } from '@/constants/routineLimits';
 
 // Stable empty array so the peek grid doesn't re-measure on every render
 const NO_PREVIEW_COURSES = [];
@@ -584,8 +585,8 @@ const PreRegistrationPage = () => {
       // Adding new course - check credit limit
       const newTotalCredits = selectedCourses.reduce((sum, c) => sum + (c.courseCredit || 0), 0) + (course.courseCredit || 0);
 
-      if (newTotalCredits > 25) {
-        toast.error('Cannot add more than 25 credits!');
+      if (newTotalCredits > MAX_CREDITS) {
+        toast.error(`Cannot add more than ${MAX_CREDITS} credits!`);
         return; // Don't proceed further
       }
 
@@ -825,8 +826,8 @@ const PreRegistrationPage = () => {
 
   const routineHeaderExtras = (
     <p className="text-sm text-gray-600 dark:text-gray-400">
-      Total Credits: <span className={`font-bold ${totalCredits > 25 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
-        {totalCredits}/25
+      Total Credits: <span className={`font-bold ${totalCredits > MAX_CREDITS ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'}`}>
+        {totalCredits}/{MAX_CREDITS}
       </span>
     </p>
   );

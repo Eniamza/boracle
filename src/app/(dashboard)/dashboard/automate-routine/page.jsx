@@ -21,9 +21,10 @@ import { TUTORIALS } from '@/constants/tutorials';
 import { useLiveSeats } from '@/hooks/use-live-seats';
 import { fetchBackupIndex, fetchCourses, normalizeSemester } from '@/lib/api/courseFetcher';
 import { generateRoutines } from '@/lib/automate-routine/generate';
-import { compareSections, facultyCodes, seatInfo } from '@/lib/automate-routine/model';
+import { compareSections, creditsOf, facultyCodes, seatInfo } from '@/lib/automate-routine/model';
 import { getRoutineTimings } from '@/constants/routineTimings';
 import globalInfo from '@/constants/globalInfo';
+import { MAX_CREDITS } from '@/constants/routineLimits';
 import { useFaculty } from '@/app/contexts/FacultyContext';
 
 // Loaded on demand: most visits never show it.
@@ -88,6 +89,10 @@ const narrowItem = (item, base) => {
 // Past-semester backups carry their final seat counts. Those say nothing about
 // registering now, so seat features use live current-semester seats only.
 const stripSeats = (rows) => rows.map(({ capacity, consumedSeat, ...row }) => row);
+
+/** Total credits of some courses. Every section of a course carries the same credits. */
+const creditsFor = (codes, rowsByCode) =>
+  codes.reduce((sum, code) => sum + creditsOf(rowsByCode.get(code)?.[0] ?? {}), 0);
 
 const AutomateRoutinePage = () => {
   const { data: session } = useSession();
@@ -386,6 +391,11 @@ const AutomateRoutinePage = () => {
         toast.error(`${courseCode} isn't in this semester's catalog`);
         return;
       }
+      const credits = creditsFor([...items.map((item) => item.courseCode), courseCode], rowsByCode);
+      if (credits > MAX_CREDITS) {
+        toast.error(`Can't add ${courseCode}: that makes ${credits} credits, and the limit is ${MAX_CREDITS}`);
+        return;
+      }
       patchInputs({ items: [...items, { courseCode, sections: [], faculties: [] }] });
       setSearchTerm('');
       setSearchOpen(false);
@@ -412,11 +422,20 @@ const AutomateRoutinePage = () => {
       if (!grouped.has(row.courseCode)) grouped.set(row.courseCode, []);
       if (base.some((r) => r.sectionId === row.sectionId)) grouped.get(row.courseCode).push(row.sectionId);
     });
-    const loaded = [...grouped.entries()].slice(0, MAX_TARGETS);
+    const loaded = [];
+    const leftOut = [];
+    grouped.forEach((sections, courseCode) => {
+      const credits = creditsFor([...loaded.map(([code]) => code), courseCode], rowsByCode);
+      if (loaded.length < MAX_TARGETS && credits <= MAX_CREDITS) loaded.push([courseCode, sections]);
+      else leftOut.push(courseCode);
+    });
     patchInputs({
       items: loaded.map(([courseCode, sections]) => ({ courseCode, sections, faculties: [] })),
     });
     toast.success(`Loaded ${loaded.length} course${loaded.length === 1 ? '' : 's'} from PrePreReg`);
+    if (leftOut.length) {
+      toast.info(`Left out ${leftOut.join(', ')}: the limit is ${MAX_TARGETS} courses and ${MAX_CREDITS} credits`);
+    }
     if (skipped.size) toast.info(`Not in this semester's catalog: ${[...skipped].join(', ')}`);
   }, [selectedCourses, rowsByCode, patchInputs]);
 
