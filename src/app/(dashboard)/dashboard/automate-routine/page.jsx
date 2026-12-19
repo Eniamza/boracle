@@ -793,8 +793,8 @@ const AutomateRoutinePage = () => {
         )}
       </div>
 
-      {/* Left: selected courses. Right: constraints + generate (stacked below lg). */}
-      <div className="grid gap-5 lg:grid-cols-2 items-start">
+      {/* Left: selected courses. Right: constraints + generate (stacked below lg, single column until a course is added). */}
+      <div className={`grid gap-5 items-start ${items.length > 0 ? 'lg:grid-cols-2' : ''}`}>
       <div className="space-y-3 min-w-0">
       {loading ? (
         <div className="space-y-3">
