@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { Download, Eye, Save } from 'lucide-react';
+import { Download, Eye, Pin, PinOff, Save } from 'lucide-react';
 import RoutineTableGrid from '@/components/routine/RoutineTableGrid';
 import PhoneWeekView from '@/components/routine/PhoneWeekView';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -26,6 +26,10 @@ const Dot = () => <span className="text-xs text-gray-400 dark:text-gray-500">&mi
  * (RoutineView / PrePreReg use this component too), plus the metrics that explain
  * its rank. Handlers receive this card's routine so the parent can keep stable
  * callbacks and skip re-rendering 40 live grids on every keystroke.
+ *
+ * variant: 'result' in the results list; 'board' in the full-screen pinned view; and
+ * 'sidebar' in the pinned sidebar, which leaves out the action buttons. The last two
+ * scroll, and would clip the metric popovers, so their metrics are plain text.
  */
 const RoutineResultCard = React.memo(({
   routine,
@@ -33,6 +37,9 @@ const RoutineResultCard = React.memo(({
   rank,
   showSeats = false,
   saving = false,
+  variant = 'result',
+  pinned = false,
+  onTogglePin,
   onPreview,
   onAdopt,
   onSave,
@@ -48,7 +55,8 @@ const RoutineResultCard = React.memo(({
 
   return (
     <div className="min-w-0 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg p-3 sm:p-4">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <div className="flex items-start gap-2">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
         {rank != null && (
           <span className="text-sm font-semibold text-gray-900 dark:text-white tabular-nums">#{rank}</span>
         )}
@@ -57,22 +65,26 @@ const RoutineResultCard = React.memo(({
         </Metric>
         <Dot />
         <Metric>
-          <MetricExplainer
-            type="span"
-            label={formatMinutes(routine.spanMinutes)}
-            value={routine.spanMinutes}
-            dailySpans={dailySpans}
-          />{' '}
+          {variant === 'result' ? (
+            <MetricExplainer
+              type="span"
+              label={formatMinutes(routine.spanMinutes)}
+              value={routine.spanMinutes}
+              dailySpans={dailySpans}
+            />
+          ) : formatMinutes(routine.spanMinutes)}{' '}
           span
         </Metric>
         <Dot />
         <Metric>
-          <MetricExplainer
-            type="class"
-            label={formatMinutes(routine.contactMinutes)}
-            value={routine.contactMinutes}
-            spanMinutes={routine.spanMinutes}
-          />{' '}
+          {variant === 'result' ? (
+            <MetricExplainer
+              type="class"
+              label={formatMinutes(routine.contactMinutes)}
+              value={routine.contactMinutes}
+              spanMinutes={routine.spanMinutes}
+            />
+          ) : formatMinutes(routine.contactMinutes)}{' '}
           of class
         </Metric>
         <Dot />
@@ -86,17 +98,33 @@ const RoutineResultCard = React.memo(({
           </>
         )}
       </div>
+      {!isMobile && (
+      <button
+        type="button"
+        onClick={() => onTogglePin(routine)}
+        aria-label={pinned ? 'Unpin routine' : 'Pin routine'}
+        title={pinned ? 'Unpin' : 'Pin'}
+        className={`-mr-1.5 -mt-1.5 h-9 w-9 shrink-0 rounded-lg flex items-center justify-center transition-colors hover:bg-gray-100 dark:hover:bg-gray-800 ${
+          pinned ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-100'
+        }`}
+      >
+        {pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
+      </button>
+      )}
+      </div>
 
       {isMobile ? (
         <div className="mt-3">
           <PhoneWeekView courses={courses} showSeats={showSeats} />
         </div>
       ) : (
-        <div className="mt-3 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+        // Grids off screen skip layout, which keeps the pinned sidebar's slide smooth.
+        <div className="mt-3 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden [content-visibility:auto] [contain-intrinsic-size:auto_400px]">
           <RoutineTableGrid selectedCourses={courses} compact showRemoveButtons={false} forceDesktop showDailySpan showSeats={showSeats} />
         </div>
       )}
 
+      {variant !== 'sidebar' && (
       <div className="mt-3 flex flex-wrap gap-2">
         <button
           type="button"
@@ -126,6 +154,7 @@ const RoutineResultCard = React.memo(({
           {saving ? 'Saving...' : 'Save routine'}
         </button>
       </div>
+      )}
     </div>
   );
 });

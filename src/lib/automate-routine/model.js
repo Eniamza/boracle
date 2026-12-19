@@ -124,6 +124,18 @@ export const formatMinutes = (minutes) => {
   return m ? `${h}h ${m}m` : `${h}h`;
 };
 
+/** The figures a routine card shows, worked out the way the search does it. */
+export const describeRoutine = (sections) => {
+  const meetings = sections.flatMap(meetingsOf);
+  return {
+    sections,
+    days: new Set(meetings.map(({ day }) => day)).size,
+    spanMinutes: Object.values(computeDailySpans(sections)).reduce((sum, span) => sum + span, 0),
+    contactMinutes: meetings.reduce((sum, { start, end }) => sum + end - start, 0),
+    credits: sections.reduce((sum, section) => sum + creditsOf(section), 0),
+  };
+};
+
 /**
  * Calculates the span in minutes for each day of the week from section meetings.
  * Span is measured from earliest start to latest end on that day.

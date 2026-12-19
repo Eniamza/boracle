@@ -11,6 +11,7 @@ import TargetCourseCard from '@/components/automate-routine/TargetCourseCard';
 import { PhoneCourseList, PhoneGenerateBar, PhoneRules } from '@/components/automate-routine/PhonePickers';
 import ConstraintPanel from '@/components/automate-routine/ConstraintPanel';
 import RoutineResultCard from '@/components/automate-routine/RoutineResultCard';
+import { PinnedBoard, PinnedSidebar, useCollapseLeftSidebar } from '@/components/automate-routine/PinnedRoutines';
 import SignInPrompt from '@/components/shared/SignInPrompt';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
@@ -21,7 +22,7 @@ import { TUTORIALS } from '@/constants/tutorials';
 import { useLiveSeats } from '@/hooks/use-live-seats';
 import { fetchBackupIndex, fetchCourses, normalizeSemester } from '@/lib/api/courseFetcher';
 import { generateRoutines } from '@/lib/automate-routine/generate';
-import { compareSections, creditsOf, facultyCodes, seatInfo } from '@/lib/automate-routine/model';
+import { compareSections, creditsOf, describeRoutine, facultyCodes, seatInfo } from '@/lib/automate-routine/model';
 import { getRoutineTimings } from '@/constants/routineTimings';
 import globalInfo from '@/constants/globalInfo';
 import { MAX_CREDITS } from '@/constants/routineLimits';
@@ -94,6 +95,9 @@ const stripSeats = (rows) => rows.map(({ capacity, consumedSeat, ...row }) => ro
 const creditsFor = (codes, rowsByCode) =>
   codes.reduce((sum, code) => sum + creditsOf(rowsByCode.get(code)?.[0] ?? {}), 0);
 
+/** Identifies a routine by its sections, whatever order its courses were added in. */
+const pinIdOf = (routine) => routine.sections.map((row) => String(row.sectionId)).sort().join('|');
+
 const AutomateRoutinePage = () => {
   const { data: session } = useSession();
   const { getFacultyDetails } = useFaculty();
@@ -126,6 +130,10 @@ const AutomateRoutinePage = () => {
   const [savingKey, setSavingKey] = useState(null);
   const [signInOpen, setSignInOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  // [{ id, semester, sections }], sections without seats: those are always read live.
+  const [storedPins, setStoredPins] = useLocalStorage('boracle_pinned_routines', []);
+  const [sidebarOpen, setSidebarOpen] = useLocalStorage('boracle_pinned_sidebar_open', true);
+  const [boardOpen, setBoardOpen] = useState(false);
 
   const searchRef = useRef(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -549,6 +557,48 @@ const AutomateRoutinePage = () => {
     [session, semesterForSave]
   );
 
+  // ---------------------------------------------------------------- pinned routines
+
+  // Desktop only: on phones nothing counts as pinned, so none of the pin UI shows.
+  const canPin = mounted && isMobile === false;
+  const semesterPins = useMemo(
+    () => (canPin ? (storedPins || []).filter((pin) => pin.semester === semesterForSave) : []),
+    [canPin, storedPins, semesterForSave]
+  );
+  const pinnedIds = useMemo(() => new Set(semesterPins.map((pin) => pin.id)), [semesterPins]);
+  const rowById = useMemo(() => new Map(courses.map((row) => [String(row.sectionId), row])), [courses]);
+
+  // Rows come from the loaded catalog where it has them, so a pinned routine follows
+  // faculty, room and time changes made after it was pinned.
+  const pins = useMemo(
+    () =>
+      semesterPins.map((pin) => {
+        const sections = pin.sections.map((row) => rowById.get(String(row.sectionId)) || row);
+        return { routine: { ...describeRoutine(sections), signature: pin.id }, courses: enrich(sections) };
+      }),
+    [semesterPins, rowById, enrich]
+  );
+
+  const togglePin = useCallback(
+    (routine) => {
+      const id = pinIdOf(routine);
+      const isThisPin = (pin) => pin.id === id && pin.semester === semesterForSave;
+      // The first pin reveals the sidebar; after that it stays however the user left it.
+      if (!pinnedIds.size) setSidebarOpen(true);
+      setStoredPins((prev) =>
+        (prev || []).some(isThisPin)
+          ? prev.filter((pin) => !isThisPin(pin))
+          : [...(prev || []), { id, semester: semesterForSave, sections: stripSeats(routine.sections) }]
+      );
+    },
+    [pinnedIds, semesterForSave, setSidebarOpen, setStoredPins]
+  );
+
+  // Unpinning the last one closes the board, so the next pin doesn't reopen it.
+  useEffect(() => {
+    if (!pins.length) setBoardOpen(false);
+  }, [pins.length]);
+
   // Stable card callbacks: the cards are memoised and each one holds a live grid, so
   // inline arrows here would re-render every visible routine on any keystroke.
   const handlePreview = useCallback(
@@ -727,10 +777,17 @@ const AutomateRoutinePage = () => {
       ? 'One of your courses has no sections left — change its section or faculty picks.'
       : null;
 
+  const sidebarDocked = sidebarOpen && pins.length > 0;
+  useCollapseLeftSidebar(sidebarDocked);
+  // With the sidebar docked, two columns only fit on wider screens.
+  const twoColumns = sidebarDocked ? '2xl:grid-cols-2' : 'lg:grid-cols-2';
+  const pinCardProps = { showSeats: hasSeatData, onTogglePin: togglePin, onPreview: handlePreview, onAdopt: adopt, onSave: handleSave };
+
   // Fresh results need no Generate button, so the bar steps aside until an input changes.
   const showGenerateBar = isMobile && items.length > 0 && (!hasRun || dirty || generating);
 
   return (
+    <div className={`transition-[padding] duration-200 ease-linear motion-reduce:transition-none ${sidebarDocked ? 'lg:pr-[496px]' : ''}`}>
     <div className={`container mx-auto px-3 sm:px-6 pt-6 space-y-5 ${showGenerateBar ? 'pb-28' : 'pb-6'}`}>
       <div>
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -813,7 +870,7 @@ const AutomateRoutinePage = () => {
       </div>
 
       {/* Left: selected courses. Right: constraints + generate (stacked below lg, single column until a course is added). */}
-      <div className={`grid gap-5 items-start ${items.length > 0 ? 'lg:grid-cols-2' : ''}`}>
+      <div className={`grid gap-5 items-start ${items.length > 0 ? twoColumns : ''}`}>
       <div className="space-y-3 min-w-0">
       {loading ? (
         <div className="space-y-3">
@@ -1041,7 +1098,7 @@ const AutomateRoutinePage = () => {
                 </p>
               )}
 
-              <div className="grid gap-5 lg:grid-cols-2 items-start">
+              <div className={`grid gap-5 items-start ${twoColumns}`}>
                 {sortedResults.slice(0, displayCount).map(({ routine, rank }) => (
                   <RoutineResultCard
                     key={routine.signature}
@@ -1050,6 +1107,8 @@ const AutomateRoutinePage = () => {
                     rank={sortBy === 'days' ? rank : null}
                     showSeats={hasSeatData}
                     saving={savingKey === routine.signature}
+                    pinned={pinnedIds.has(pinIdOf(routine))}
+                    onTogglePin={togglePin}
                     onPreview={handlePreview}
                     onAdopt={adopt}
                     onSave={handleSave}
@@ -1067,6 +1126,27 @@ const AutomateRoutinePage = () => {
           )}
         </div>
       )}
+
+      {canPin && (
+        <PinnedSidebar
+          pins={pins}
+          open={sidebarDocked}
+          onOpenChange={setSidebarOpen}
+          onExpand={() => setBoardOpen(true)}
+          cardProps={pinCardProps}
+        />
+      )}
+      <PinnedBoard
+        pins={pins}
+        open={boardOpen && pins.length > 0}
+        onOpenChange={setBoardOpen}
+        onEscape={() => {
+          if (previewOpen) setPreviewOpen(false);
+          return previewOpen;
+        }}
+        savingKey={savingKey}
+        cardProps={pinCardProps}
+      />
 
       {preview && (
         <RoutineView
@@ -1109,6 +1189,7 @@ const AutomateRoutinePage = () => {
         onOpenChange={setSignInOpen}
         featureDescription="Save generated routines to your account."
       />
+    </div>
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 
 /**
  * A hook that syncs state to localStorage.
@@ -28,7 +28,7 @@ export function useLocalStorage(key, initialValue) {
 
     // Return a wrapped version of useState's setter function that ...
 
-    const setValue = (value) => {
+    const setValue = useCallback((value) => {
         try {
             setStoredValue(prev => {
                 // Allow value to be a function so we have same API as useState
@@ -44,7 +44,7 @@ export function useLocalStorage(key, initialValue) {
         } catch (error) {
             console.warn(`Error setting localStorage key "${key}":`, error);
         }
-    };
+    }, [key]);
 
     // Subscribe to changes in other tabs/windows
     useEffect(() => {
