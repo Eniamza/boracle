@@ -790,21 +790,24 @@ const AutomateRoutinePage = () => {
     <div className={`transition-[padding] duration-200 ease-linear motion-reduce:transition-none ${sidebarDocked ? 'lg:pr-[496px]' : ''}`}>
     <div className={`container mx-auto px-3 sm:px-6 pt-6 space-y-5 ${showGenerateBar ? 'pb-28' : 'pb-6'}`}>
       <div>
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-          <Wand2 className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-          Automate Routine
-        </h1>
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+            <Wand2 className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+            Automate Routine
+          </h1>
+          <button
+            type="button"
+            onClick={() => setTutorialOpen(true)}
+            aria-label="How it works"
+            className="-mr-2 h-9 shrink-0 px-2 rounded-lg inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors"
+          >
+            <CirclePlay className="w-5 h-5 sm:w-4 sm:h-4" />
+            <span className="hidden sm:inline">How it works</span>
+          </button>
+        </div>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
           Pick your courses, set the rules, and get conflict-free routines ranked by days on campus.
         </p>
-        <button
-          type="button"
-          onClick={() => setTutorialOpen(true)}
-          className="mt-1 -ml-2 h-9 px-2 rounded-lg inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors"
-        >
-          <CirclePlay className="w-4 h-4" />
-          How it works
-        </button>
       </div>
 
       <div className="flex flex-col sm:flex-row gap-2">
